@@ -597,8 +597,7 @@ func findBetterMatch(bestOffsetByLen []int, matchLen *int, matchOff *int) {
 	if *matchOff > maxOffsetM3 && *matchLen >= maxLenM4+1 && *matchLen <= maxLenM2+2 {
 		shorterLen := *matchLen - 2
 		shorterOff := bestOffsetAt(bestOffsetByLen, shorterLen)
-		currentOff := bestOffsetAt(bestOffsetByLen, *matchLen)
-		if shorterOff != 0 && currentOff <= maxOffsetM2 {
+		if shorterOff != 0 && shorterOff <= maxOffsetM2 {
 			*matchLen = shorterLen
 			*matchOff = shorterOff
 			return
@@ -609,8 +608,7 @@ func findBetterMatch(bestOffsetByLen []int, matchLen *int, matchOff *int) {
 	if *matchOff > maxOffsetM3 && *matchLen >= maxLenM4+1 && *matchLen <= maxLenM3+1 {
 		shorterLen := *matchLen - 1
 		shorterOff := bestOffsetAt(bestOffsetByLen, shorterLen)
-		shortestOff := bestOffsetAt(bestOffsetByLen, *matchLen-2)
-		if shorterOff != 0 && shortestOff <= maxOffsetM3 {
+		if shorterOff != 0 && shorterOff <= maxOffsetM3 {
 			*matchLen = shorterLen
 			*matchOff = shorterOff
 		}

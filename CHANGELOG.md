@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## Unreleased
+
+### Fixed
+
+* Corrected LZO1X-999 match shortening
+  to check offset of the selected shorter match.
+
 ## [0.3.2][] - 2026-06-21
 
 ### Changed
