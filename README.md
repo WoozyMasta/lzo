@@ -56,8 +56,10 @@ compressed, err := encoder.CompressInto(
 )
 ```
 
-Each `Encoder` retains an LZO1X-999 dictionary.
-It must not be copied after first use or used concurrently;
+An `Encoder` allocates and retains its LZO1X-999 dictionary
+after the first level 2–9 compression call.
+Fast-only use does not allocate this dictionary.
+An encoder must not be copied after first use or used concurrently;
 use one encoder per goroutine when needed.
 
 ### Decompress

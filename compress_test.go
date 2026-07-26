@@ -355,6 +355,57 @@ func TestEncoderMatchesPackageCompression(t *testing.T) {
 	}
 }
 
+func TestNewEncoderLazilyAllocatesDictionary(t *testing.T) {
+	encoder := NewEncoder()
+	if encoder.dict != nil {
+		t.Fatal("NewEncoder initialized the high-compression dictionary")
+	}
+
+	data := bytes.Repeat([]byte("lazy encoder state"), 64)
+	dst := make([]byte, MaxCompressedSize(len(data)))
+	for _, level := range []int{0, 1} {
+		compressed, err := encoder.CompressInto(data, dst, &CompressOptions{Level: level})
+		if err != nil {
+			t.Fatalf("level %d: CompressInto failed: %v", level, err)
+		}
+		if encoder.dict != nil {
+			t.Fatalf("level %d initialized the high-compression dictionary", level)
+		}
+
+		decoded, err := Decompress(compressed, DefaultDecompressOptions(len(data)))
+		if err != nil {
+			t.Fatalf("level %d: Decompress failed: %v", level, err)
+		}
+		if !bytes.Equal(decoded, data) {
+			t.Fatalf("level %d: round-trip mismatch", level)
+		}
+	}
+
+	var dict *hcCompressorDict
+	for _, level := range []int{2, 9} {
+		compressed, err := encoder.CompressInto(data, dst, &CompressOptions{Level: level})
+		if err != nil {
+			t.Fatalf("level %d: CompressInto failed: %v", level, err)
+		}
+		if encoder.dict == nil {
+			t.Fatalf("level %d did not initialize the high-compression dictionary", level)
+		}
+		if dict == nil {
+			dict = encoder.dict
+		} else if encoder.dict != dict {
+			t.Fatalf("level %d replaced the high-compression dictionary", level)
+		}
+
+		decoded, err := Decompress(compressed, DefaultDecompressOptions(len(data)))
+		if err != nil {
+			t.Fatalf("level %d: Decompress failed: %v", level, err)
+		}
+		if !bytes.Equal(decoded, data) {
+			t.Fatalf("level %d: round-trip mismatch", level)
+		}
+	}
+}
+
 func TestEncoderCompressInto_BufferTooSmall(t *testing.T) {
 	encoder := NewEncoder()
 	data := bytes.Repeat([]byte("encoder-buffer"), 128)

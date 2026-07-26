@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning][].
 
 ## Unreleased
 
+### Changed
+
+* Made `NewEncoder` allocate its LZO1X-999 dictionary
+  on first high-compression use,
+  avoiding the dictionary allocation for fast-only encoders.
+
 ### Fixed
 
 * Corrected LZO1X-999 match shortening

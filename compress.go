@@ -16,10 +16,10 @@ type Encoder struct {
 	dict *hcCompressorDict
 }
 
-// NewEncoder allocates and retains a reusable LZO1X-999 dictionary until the
-// returned Encoder becomes unreachable.
+// NewEncoder creates an encoder that allocates its LZO1X-999 dictionary
+// on the first level 2–9 compression call and retains it for reuse.
 func NewEncoder() *Encoder {
-	return &Encoder{dict: &hcCompressorDict{}}
+	return &Encoder{}
 }
 
 // Compress compresses src with LZO1X. opts may be nil (uses default level 1).

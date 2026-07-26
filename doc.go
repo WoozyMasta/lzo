@@ -55,7 +55,9 @@ To retain LZO1X-999 state across calls without relying on a shared pool:
 	encoder := lzo.NewEncoder()
 	out, err := encoder.CompressInto(data, dst, &lzo.CompressOptions{Level: 9})
 
-Each Encoder retains one LZO1X-999 dictionary. It must not be copied after
-first use or used concurrently.
+An Encoder allocates and retains its LZO1X-999 dictionary
+after the first level 2–9 compression call.
+Fast-only use does not allocate this dictionary.
+An Encoder must not be copied after first use or used concurrently.
 */
 package lzo
