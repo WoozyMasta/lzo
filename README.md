@@ -1,150 +1,76 @@
 # lzo
 
-Pure Go implementation of **LZO1X** compression and decompression,
-compatible with `lzo1x_decompress_safe`-style streams.  
-The current encoder/decoder cores were rewritten using permissive
-[AxioDL/lzokay] (MIT) references.
+[lzo] is a pure Go implementation of LZO1X block compression and decompression.
+It gives Go applications an interoperable LZO1X stream format
+without a cgo or native-library runtime dependency.
+
+The project aims to provide predictable decoding for untrusted input,
+caller-controlled memory use,
+and a small API for applications that need to read or produce LZO1X data.
+It handles the compressed block; archive and container framing
+remain the responsibility of the calling application.
+
+## When to use it
+
+Use `lzo` when a Go program needs to read or write LZO1X blocks
+used by an archive, game asset, or another binary format.
+It is useful when deployments need a self-contained Go implementation
+and when callers need control over output buffers or decompression limits.
 
 ## Installation
 
-```bash
+```sh
 go get github.com/woozymasta/lzo
 ```
 
-## Usage
+## Basic use
 
-### Compress
-
-`opts` may be `nil` (default level 1).
-Level 0 or 1 = fast LZO1X-1; 2–9 = LZO1X-999.
+Compress with the default fast level,
+then decode with the expected output size:
 
 ```go
-import "github.com/woozymasta/lzo"
+package main
 
-// Default (level 1, fast)
-compressed, err := lzo.Compress(data, nil)
+import (
+    "fmt"
+    "log"
 
-// Best ratio (level 9)
-compressed, err := lzo.Compress(data, &lzo.CompressOptions{Level: 9})
-
-// Direct LZO1X-999 API
-compressed, err := lzo.Compress1X999(data)       // level 9
-compressed, err := lzo.Compress1X999Level(data, 5) // level 5
-```
-
-Reuse caller-owned output memory:
-
-```go
-dst := make([]byte, lzo.MaxCompressedSize(len(data)))
-compressed, err := lzo.CompressInto(data, dst, nil)
-
-// Append to an existing slice and reuse its capacity when possible.
-compressed, err = lzo.AppendCompress(dst[:0], data, nil)
-```
-
-`CompressInto` requires `len(dst) >= MaxCompressedSize(len(data))`.
-The source and destination slices must not overlap.
-
-For deterministic LZO1X-999 state reuse without relying on a shared pool:
-
-```go
-encoder := lzo.NewEncoder()
-compressed, err := encoder.CompressInto(
-    data,
-    dst,
-    &lzo.CompressOptions{Level: 9},
+    "github.com/woozymasta/lzo"
 )
+
+func main() {
+    input := []byte("LZO1X data")
+    compressed, err := lzo.Compress(input, nil)
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    decoded, err := lzo.Decompress(
+        compressed,
+        lzo.DefaultDecompressOptions(len(input)),
+    )
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Println(string(decoded))
+}
 ```
 
-An `Encoder` allocates and retains its LZO1X-999 dictionary
-after the first level 2–9 compression call.
-Fast-only use does not allocate this dictionary.
-An encoder must not be copied after first use or used concurrently;
-use one encoder per goroutine when needed.
+## What it provides
 
-### Decompress
+* Fast LZO1X-1 compression at levels 0–1
+  and higher-ratio LZO1X-999 compression at levels 2–9.
+* Bound-checked decoding with an explicit output size.
+  Reader APIs can cap the amount of compressed input they read.
+* Caller-owned input and output buffers for allocation-sensitive paths,
+  plus reusable encoder state for repeated high-compression calls.
+* Standard LZO1X streams with interoperability tests against `liblzo2`.
+* A pure Go implementation
+  with no runtime dependencies outside the standard library.
 
-`OutLen` (expected decompressed size)
-is required for buffer allocation and safety.
+The encoder implementation is based in part
+on the permissively licensed [AxioDL/lzokay] project.
 
-```go
-opts := lzo.DefaultDecompressOptions(expectedLen)
-out, err := lzo.Decompress(compressed, opts)
-```
-
-`Decompress` returns `out[:n]`, so resulting length can be less than `OutLen`
-when the stream terminator is reached earlier.
-
-Need consumed input bytes for concatenated blocks:
-
-```go
-opts := lzo.DefaultDecompressOptions(expectedLen)
-out, nRead, err := lzo.DecompressN(compressed, opts)
-_ = out
-compressed = compressed[nRead:]
-```
-
-Reuse caller-owned output buffer (no per-call output allocation):
-
-```go
-dst := make([]byte, expectedLen)
-out, err := lzo.DecompressInto(compressed, dst)
-out, nRead, err := lzo.DecompressNInto(compressed, dst)
-_ = out
-compressed = compressed[nRead:]
-```
-
-From an `io.Reader` (e.g. stream with known decompressed size):
-
-```go
-out, err := lzo.DecompressFromReader(r, lzo.DefaultDecompressOptions(expectedLen))
-
-dst := make([]byte, expectedLen)
-out, err = lzo.DecompressFromReaderInto(
-    r,
-    dst,
-    lzo.DefaultDecompressOptions(expectedLen),
-)
-```
-
-Optional limit on input size:
-
-```go
-opts := lzo.DefaultDecompressOptions(expectedLen)
-opts.MaxInputSize = 1 << 20
-out, err := lzo.DecompressFromReader(r, opts)
-```
-
-Reader APIs read the complete compressed stream before decoding.
-`MaxInputSize` bounds the number of compressed bytes read and returns
-`ErrInputTooLarge` when the limit is exceeded.
-
-## Compression levels
-
-| Level | Profile         | Engine     | Typical speed      | Typical ratio |
-|-------|-----------------|------------|--------------------|---------------|
-| 0     | Fastest         | LZO1X-1    | Fastest            | Good          |
-| 1     | Fast (default)  | LZO1X-1    | Very fast          | Good          |
-| 2–4   | Balanced        | LZO1X-999  | Slower than 0/1    | Better        |
-| 5–9   | High-compress   | LZO1X-999  | Slowest            | Best          |
-
-Higher levels (e.g. 9) give smaller output and are slower.
-
-## Compatibility
-
-* Output is LZO1X with match types M1–M4;
-  stream ends with the standard terminator bytes `0x11 0x00 0x00`.
-* Decompression is compatible with streams produced by
-  `lzo1x_decompress_safe`-style encoders.
-
-## Testing and benchmarks
-
-```bash
-make test
-make bench
-```
-
-Benchmarks cover multiple inputs (small text, pattern, byte cycle)
-and levels 1, 5, 9 for both compress and decompress.
-
+[lzo]: https://pkg.go.dev/github.com/woozymasta/lzo
 [AxioDL/lzokay]: https://github.com/AxioDL/lzokay

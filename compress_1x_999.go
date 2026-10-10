@@ -110,13 +110,12 @@ type hcBestOffsets struct {
 	touched uint64
 }
 
-// Compress1X999Level compresses in with LZO1X-999 at the given level (1–9).
-// Higher levels increase search depth and improve ratio at the cost of speed.
+// Compress1X999Level compresses in with LZO1X-999. level is clamped to 1–9.
 func Compress1X999Level(in []byte, level int) ([]byte, error) {
 	return compress999Level(in, level)
 }
 
-// Compress1X999 compresses in with LZO1X-999 at level 9 (best ratio).
+// Compress1X999 compresses in with LZO1X-999 at the highest search level (9).
 func Compress1X999(in []byte) ([]byte, error) {
 	return compress999Level(in, 9)
 }

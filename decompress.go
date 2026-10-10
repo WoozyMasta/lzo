@@ -14,9 +14,10 @@ import (
 // so malformed inputs cannot overflow run-length reconstruction math.
 const maxZeroExtendedChunks = math.MaxInt/255 - 2
 
-// Decompress decompresses LZO1X data from src into a buffer of length opts.OutLen.
-// Returns ErrOptionsRequired if opts is nil; ErrEmptyInput if src is empty.
-// On success returns the decompressed slice (length may be less than OutLen if stream ended with terminator).
+// Decompress decompresses the first LZO1X block in src.
+//
+// Bytes after the block terminator are ignored;
+// use [DecompressN] to retrieve the number of bytes consumed.
 func Decompress(src []byte, opts *DecompressOptions) ([]byte, error) {
 	dst, err := makeDecompressBuffer(opts)
 	if err != nil {
@@ -31,8 +32,11 @@ func Decompress(src []byte, opts *DecompressOptions) ([]byte, error) {
 	return out, nil
 }
 
-// DecompressInto decompresses src into caller-provided dst and returns dst[:n].
-// This avoids per-call output allocation and is useful in hot loops where dst can be reused.
+// DecompressInto decompresses the first LZO1X block in src into dst
+// and returns the decoded bytes.
+//
+// Bytes after the block terminator are ignored;
+// use [DecompressN] to retrieve the number of bytes consumed.
 func DecompressInto(src []byte, dst []byte) ([]byte, error) {
 	out, _, err := DecompressNInto(src, dst)
 	if err != nil {
@@ -42,11 +46,9 @@ func DecompressInto(src []byte, dst []byte) ([]byte, error) {
 	return out, nil
 }
 
-// DecompressNInto decompresses src into caller-provided dst and returns:
-// 1) decoded output slice (dst[:n]),
-// 2) consumed input bytes (nRead),
-// 3) error.
-// nRead is 0 on error.
+// DecompressNInto decompresses the first LZO1X block in src into dst
+// and returns the decoded bytes, the number of input bytes consumed,
+// and an error. nRead is 0 on error.
 func DecompressNInto(src []byte, dst []byte) ([]byte, int, error) {
 	if len(src) == 0 {
 		return nil, 0, ErrEmptyInput
@@ -60,9 +62,9 @@ func DecompressNInto(src []byte, dst []byte) ([]byte, int, error) {
 	return dst[:outWritten], inConsumed, nil
 }
 
-// DecompressN decompresses LZO1X data from src and returns the decoded slice,
-// the number of input bytes consumed (nRead), and an error.
-// nRead is 0 on error. Use this when advancing a stream (e.g. back-to-back compressed blocks).
+// DecompressN decompresses the first LZO1X block in src and returns the decoded bytes,
+// the number of input bytes consumed, and an error.
+// Use nRead to advance to following data or concatenated blocks.
 func DecompressN(src []byte, opts *DecompressOptions) ([]byte, int, error) {
 	dst, err := makeDecompressBuffer(opts)
 	if err != nil {
@@ -72,10 +74,8 @@ func DecompressN(src []byte, opts *DecompressOptions) ([]byte, int, error) {
 	return DecompressNInto(src, dst)
 }
 
-// DecompressFromReader reads the stream then calls Decompress.
-// No decoding logic of its own.
-// If opts.MaxInputSize > 0, reads at most MaxInputSize+1 bytes
-// and returns ErrInputTooLarge when the input exceeds the limit.
+// DecompressFromReader reads the complete compressed input into memory,
+// then decodes its first block with [Decompress].
 func DecompressFromReader(r io.Reader, opts *DecompressOptions) ([]byte, error) {
 	if opts == nil {
 		return nil, ErrOptionsRequired
@@ -89,8 +89,9 @@ func DecompressFromReader(r io.Reader, opts *DecompressOptions) ([]byte, error) 
 	return Decompress(src, opts)
 }
 
-// DecompressFromReaderInto reads the stream then decompresses it into caller-provided dst.
-// opts.OutLen limits the writable destination and opts.MaxInputSize limits input reads.
+// DecompressFromReaderInto reads the complete compressed input into memory
+// and decodes its first block into dst[:opts.OutLen].
+// It returns [ErrOutputOverrun] if that prefix does not fit in dst.
 func DecompressFromReaderInto(r io.Reader, dst []byte, opts *DecompressOptions) ([]byte, error) {
 	if opts == nil || opts.OutLen < 0 {
 		return nil, ErrOptionsRequired

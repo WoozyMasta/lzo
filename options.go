@@ -5,23 +5,24 @@
 package lzo
 
 // DecompressOptions configures decompression.
-// OutLen is required (expected decompressed size); MaxInputSize limits reads when using reader APIs.
 type DecompressOptions struct {
-	// OutLen is the expected decompressed size (required for buffer allocation and safety).
+	// OutLen is the maximum decoded size and output buffer length.
 	OutLen int
 
-	// MaxInputSize limits how many bytes reader APIs may read (0 = no limit).
+	// MaxInputSize limits bytes read by reader APIs; non-positive values disable the limit.
 	MaxInputSize int
 }
 
-// DefaultDecompressOptions returns options with the given output length and no input limit.
+// DefaultDecompressOptions returns options with the given maximum output size and no input limit.
 func DefaultDecompressOptions(outLen int) *DecompressOptions {
 	return &DecompressOptions{OutLen: outLen}
 }
 
-// CompressOptions configures compression (LZO1X-1 fast vs LZO1X-999 levels).
+// CompressOptions configures compression. Level 0 or 1 selects fast LZO1X-1;
+// levels 2–9 select LZO1X-999.
+// Values below 0 are treated as 0, and values above 9 as 9.
 type CompressOptions struct {
-	// Level: 0 or 1 = fast LZO1X-1; 2–9 = LZO1X-999 (higher = better ratio, slower).
+	// Level selects the compression algorithm and search depth.
 	Level int
 }
 

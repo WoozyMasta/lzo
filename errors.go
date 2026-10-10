@@ -20,19 +20,19 @@ var (
 	// ErrLookBehindUnderrun is returned when a back-reference points before the start of the output.
 	ErrLookBehindUnderrun = errors.New("lookbehind underrun")
 
-	// ErrUnexpectedEOF is returned when the stream ends before the terminator or expected size.
+	// ErrUnexpectedEOF is returned when compressed input ends before the decoder/ can read the next instruction.
 	ErrUnexpectedEOF = errors.New("unexpected end of input")
 
-	// ErrOptionsRequired is returned when Decompress is called with nil options (OutLen is required).
+	// ErrOptionsRequired is returned when decompression options are nil or OutLen is negative.
 	ErrOptionsRequired = errors.New("options required: OutLen must be set")
 
 	// ErrInputTooLarge is returned when a reader API reads more than MaxInputSize bytes.
 	ErrInputTooLarge = errors.New("input exceeds MaxInputSize")
 
-	// ErrCompressInternal is returned when the compressor hits an internal invariant violation
-	// (e.g. invalid match state, invalid window state). Callers can use errors.Is(err, lzo.ErrCompressInternal).
+	// ErrCompressInternal indicates that the compressor encountered an internal invariant violation.
+	// Callers can identify it with errors.Is.
 	ErrCompressInternal = errors.New("internal compressor error")
 
-	// ErrCompressBufferTooSmall is returned when CompressInto dst is smaller than MaxCompressedSize.
+	// ErrCompressBufferTooSmall is returned when the output buffer is too small.
 	ErrCompressBufferTooSmall = errors.New("compression output buffer too small")
 )

@@ -22,8 +22,7 @@ func NewEncoder() *Encoder {
 	return &Encoder{}
 }
 
-// Compress compresses src with LZO1X. opts may be nil (uses default level 1).
-// Level 0 or 1 = fast LZO1X-1; 2–9 = LZO1X-999 (better ratio, slower).
+// Compress compresses src with LZO1X. A nil opts selects level 1.
 func Compress(src []byte, opts *CompressOptions) ([]byte, error) {
 	if opts == nil {
 		opts = DefaultCompressOptions()
@@ -44,7 +43,8 @@ func Compress(src []byte, opts *CompressOptions) ([]byte, error) {
 }
 
 // CompressInto compresses src into caller-provided dst and returns dst[:n].
-// dst must have length of at least MaxCompressedSize(len(src)).
+//
+// dst must have at least the number of bytes returned by [MaxCompressedSize] for len(src).
 // src and dst must not overlap.
 func CompressInto(src, dst []byte, opts *CompressOptions) ([]byte, error) {
 	required := MaxCompressedSize(len(src))
@@ -56,7 +56,8 @@ func CompressInto(src, dst []byte, opts *CompressOptions) ([]byte, error) {
 }
 
 // CompressInto compresses src into caller-provided dst using reusable encoder state.
-// dst must have length of at least MaxCompressedSize(len(src)).
+//
+// dst must have at least the number of bytes returned by [MaxCompressedSize] for len(src).
 // src and dst must not overlap.
 func (e *Encoder) CompressInto(src, dst []byte, opts *CompressOptions) ([]byte, error) {
 	required := MaxCompressedSize(len(src))
