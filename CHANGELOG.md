@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
-## Unreleased
+## [0.3.3][] - 2026-10-20
 
 ### Changed
 
@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning][].
 
 * Corrected LZO1X-999 match shortening
   to check offset of the selected shorter match.
+
+[0.3.3]: https://github.com/WoozyMasta/lzo/compare/v0.3.2...v0.3.3
 
 ## [0.3.2][] - 2026-06-21
 
