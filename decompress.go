@@ -96,6 +96,7 @@ func DecompressFromReaderInto(r io.Reader, dst []byte, opts *DecompressOptions) 
 	if opts == nil || opts.OutLen < 0 {
 		return nil, ErrOptionsRequired
 	}
+
 	if len(dst) < opts.OutLen {
 		return nil, ErrOutputOverrun
 	}
@@ -110,18 +111,23 @@ func DecompressFromReaderInto(r io.Reader, dst []byte, opts *DecompressOptions) 
 
 // readCompressedStream reads a complete compressed stream with an optional size limit.
 func readCompressedStream(r io.Reader, maxInputSize int) ([]byte, error) {
-	var src []byte
-	var err error
+	var (
+		src []byte
+		err error
+	)
+
 	if maxInputSize > 0 {
 		limit := int64(maxInputSize)
 		if limit < 1<<63-1 {
 			limit++
 		}
+
 		limited := io.LimitedReader{R: r, N: limit}
 		src, err = io.ReadAll(&limited)
 	} else {
 		src, err = io.ReadAll(r)
 	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -177,6 +183,7 @@ func decompressCore(src, dst []byte) (outWritten, inConsumed int, err error) {
 		if err := copyLiteralRun(src, &inPos, dst, &outPos, int(inst)-17); err != nil {
 			return 0, 0, err
 		}
+
 		state = 4
 
 	case inst >= 18:
@@ -184,6 +191,7 @@ func decompressCore(src, dst []byte) (outWritten, inConsumed int, err error) {
 		if err := copyLiteralRun(src, &inPos, dst, &outPos, nextState); err != nil {
 			return 0, 0, err
 		}
+
 		state = nextState
 	}
 
@@ -296,6 +304,7 @@ func decompressCore(src, dst []byte) (outWritten, inConsumed int, err error) {
 				}
 
 				state = 4
+
 				continue
 			}
 
@@ -307,6 +316,7 @@ func decompressCore(src, dst []byte) (outWritten, inConsumed int, err error) {
 			}
 
 			nextState = int(inst & 0x03)
+
 			switch {
 			case state != 4:
 				// General short-match form: fixed length 2, distance starts at 1.
@@ -324,11 +334,13 @@ func decompressCore(src, dst []byte) (outWritten, inConsumed int, err error) {
 		if matchPos < 0 {
 			return 0, 0, ErrLookBehindUnderrun
 		}
+
 		if outPos+matchLen > len(dst) {
 			return 0, 0, ErrOutputOverrun
 		}
 
 		copyBackRefUnchecked(dst, outPos, matchPos, matchDist, matchLen)
+
 		outPos += matchLen
 		if nextState > 0 {
 			if err := copyLiteralRun(src, &inPos, dst, &outPos, nextState); err != nil {
@@ -370,15 +382,19 @@ func readCompressedLE16(src []byte, inPos *int) (uint16, error) {
 func readZeroExtendedChunks(src []byte, inPos *int) (int, error) {
 	start := *inPos
 	i := start
+
 	for i+8 <= len(src) {
 		if *(*uint64)(unsafe.Pointer(&src[i])) != 0 {
 			break
 		}
+
 		i += 8
 	}
+
 	for i < len(src) && src[i] == 0 {
 		i++
 	}
+
 	*inPos = i
 
 	count := i - start
@@ -394,10 +410,12 @@ func readZeroExtendedChunks(src []byte, inPos *int) (int, error) {
 func copyBackRefUnchecked(dst []byte, outputPos, matchPos, dist, length int) {
 	if dist >= length {
 		copy(dst[outputPos:outputPos+length], dst[matchPos:matchPos+length])
+
 		return
 	}
 
 	copy(dst[outputPos:outputPos+dist], dst[matchPos:outputPos])
+
 	copied := dist
 	for copied < length {
 		n := copy(dst[outputPos+copied:outputPos+length], dst[outputPos:outputPos+copied])
@@ -420,6 +438,7 @@ func copyLiteralRun(src []byte, inPos *int, dst []byte, outPos *int, n int) erro
 	}
 
 	copy(dst[*outPos:*outPos+n], src[*inPos:*inPos+n])
+
 	*inPos += n
 	*outPos += n
 

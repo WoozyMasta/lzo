@@ -43,7 +43,9 @@ func compress1xFastCore(out, in []byte) ([]byte, int) {
 				in[matchPos] == in[inputPos] &&
 				in[matchPos+1] == in[inputPos+1] &&
 				in[matchPos+2] == in[inputPos+2] {
-				dict[dictIndex] = int32(inputPos + 1) //nolint:gosec // G115: input position fits int32 for LZO input sizes
+				dict[dictIndex] = int32(
+					inputPos + 1,
+				)
 
 				if inputPos != literalStart {
 					out = appendFastLiteral(out, in[literalStart:inputPos])
@@ -51,6 +53,7 @@ func compress1xFastCore(out, in []byte) ([]byte, int) {
 				}
 
 				var i int
+
 				inputPos += 3
 
 				// Fast short extension for the first bytes; this is the hot path.
@@ -96,12 +99,15 @@ func compress1xFastCore(out, in []byte) ([]byte, int) {
 					inputPos += fastMatchLen(in, m, inputPos)
 
 					matchLen := inputPos - literalStart
+
 					if matchOffset <= maxOffsetM3 {
 						matchOffset--
+
 						if matchLen <= 33 {
 							out = append(out, opcodeByte(markerM3|(matchLen-2)))
 						} else {
 							matchLen -= 33
+
 							out = append(out, opcodeByte(markerM3))
 							out = appendFastMultiple(out, matchLen)
 						}
@@ -111,16 +117,19 @@ func compress1xFastCore(out, in []byte) ([]byte, int) {
 							out = append(out, opcodeByte(markerM4|((matchOffset&0x4000)>>11)|(matchLen-2)))
 						} else {
 							matchLen -= maxLenM4
+
 							out = append(out, opcodeByte(markerM4|((matchOffset&0x4000)>>11)))
 							out = appendFastMultiple(out, matchLen)
 						}
 					}
+
 					out = append(out, opcodeByte((matchOffset&63)<<2), opcodeByte(matchOffset>>6))
 				}
 
 				// Next literal run, if any, starts after the emitted match.
 				literalStart = inputPos
 				matched = true
+
 				break
 			}
 
@@ -138,14 +147,16 @@ func compress1xFastCore(out, in []byte) ([]byte, int) {
 		}
 
 		// Literal step with lazy skip, standard for the LZO1X-1 fast parser.
-		dict[dictIndex] = int32(inputPos + 1) //nolint:gosec // G115: input position fits int32 for LZO input sizes
+		dict[dictIndex] = int32(inputPos + 1)
 		inputPos += 1 + (inputPos-literalStart)>>5
+
 		if inputPos >= inputLimit {
 			break
 		}
 	}
 
 	literalTailSize := inputLen - literalStart
+
 	return out, literalTailSize
 }
 
@@ -159,6 +170,7 @@ func fastMatchLen(in []byte, left, right int) int {
 		lw := *(*uint64)(unsafe.Pointer(&in[left]))
 		rw := *(*uint64)(unsafe.Pointer(&in[right]))
 		diff := lw ^ rw
+
 		if diff != 0 {
 			return right - start + bits.TrailingZeros64(diff)>>3
 		}
@@ -178,6 +190,7 @@ func fastMatchLen(in []byte, left, right int) int {
 // compress1xFast is the fast LZO1X-1 compressor (level 0 or 1).
 func compress1xFast(out, in []byte) []byte {
 	var literalTailSize int
+
 	inLen := len(in)
 
 	if inLen <= maxLenM2+5 {
@@ -192,6 +205,7 @@ func compress1xFast(out, in []byte) []byte {
 	}
 
 	out = append(out, markerM4|1, 0, 0)
+
 	return out
 }
 
@@ -220,21 +234,26 @@ func appendFastLiteral(out []byte, lit []byte) []byte {
 	if len(lit) == 0 {
 		return out
 	}
+
 	literalCount := len(lit)
 
 	switch {
 	case len(out) == 0 && literalCount <= 238:
 		out = append(out, opcodeByte(17+literalCount))
+
 	case literalCount <= 3:
 		out[len(out)-2] |= opcodeByte(literalCount)
+
 	case literalCount <= 18:
 		out = append(out, opcodeByte(literalCount-3))
+
 	default:
 		out = append(out, 0)
 		out = appendFastMultiple(out, literalCount-18)
 	}
 
 	out = append(out, lit...)
+
 	return out
 }
 
@@ -246,5 +265,6 @@ func appendFastMultiple(out []byte, t int) []byte {
 	}
 
 	out = append(out, opcodeByte(t))
+
 	return out
 }

@@ -48,6 +48,7 @@ func testInputSet(t *testing.T) []struct {
 		if err != nil {
 			t.Fatalf("ReadFile(%q): %v", entry.Name(), err)
 		}
+
 		inputs = append(inputs, struct {
 			name string
 			data []byte
@@ -68,9 +69,11 @@ func TestCompressDecompress_RoundTripAcrossLevels(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Compress failed: %v", err)
 				}
+
 				if len(cmp) < 3 {
 					t.Fatalf("compressed data too short: %d", len(cmp))
 				}
+
 				if !bytes.Equal(cmp[len(cmp)-3:], []byte{markerM4 | 1, 0, 0}) {
 					t.Fatalf("missing stream terminator: % x", cmp[len(cmp)-3:])
 				}
@@ -79,6 +82,7 @@ func TestCompressDecompress_RoundTripAcrossLevels(t *testing.T) {
 				if err != nil {
 					t.Fatalf("Decompress failed: %v", err)
 				}
+
 				if !bytes.Equal(out, in.data) {
 					t.Fatalf("round-trip mismatch: got=%d want=%d", len(out), len(in.data))
 				}
@@ -87,6 +91,7 @@ func TestCompressDecompress_RoundTripAcrossLevels(t *testing.T) {
 				if err != nil {
 					t.Fatalf("DecompressFromReader failed: %v", err)
 				}
+
 				if !bytes.Equal(outReader, in.data) {
 					t.Fatalf("reader round-trip mismatch: got=%d want=%d", len(outReader), len(in.data))
 				}
@@ -116,6 +121,7 @@ func TestCompress_DefaultAndExplicitLevels(t *testing.T) {
 	if !bytes.Equal(cmpDefault, cmpLevel1) {
 		t.Fatal("default compression should match level=1")
 	}
+
 	if !bytes.Equal(cmpLevel0, cmpLevel1) {
 		t.Fatal("level=0 and level=1 should use identical fast compressor")
 	}
@@ -128,6 +134,7 @@ func TestFastMatchLenMatchesBytewise(t *testing.T) {
 			left++
 			right++
 		}
+
 		return right - start
 	}
 
@@ -135,10 +142,12 @@ func TestFastMatchLenMatchesBytewise(t *testing.T) {
 	for i := range random {
 		random[i] = byte((i*131 + i*i*17) >> 3)
 	}
-	for left := 0; left < 128; left++ {
+
+	for left := range 128 {
 		for right := left + 1; right < len(random); right += 7 {
 			got := fastMatchLen(random, left, right)
 			want := bytewise(random, left, right)
+
 			if got != want {
 				t.Fatalf("random left=%d right=%d: got %d, want %d", left, right, got, want)
 			}
@@ -150,13 +159,16 @@ func TestFastMatchLenMatchesBytewise(t *testing.T) {
 		for i := range data {
 			data[i] = byte(i*29 + 7)
 		}
+
 		copy(data[512:512+length], data[16:16+length])
+
 		if 512+length < len(data) {
 			data[512+length] ^= 1
 		}
 
 		got := fastMatchLen(data, 16, 512)
 		want := bytewise(data, 16, 512)
+
 		if got != want {
 			t.Fatalf("long match length=%d: got %d, want %d", length, got, want)
 		}
@@ -175,10 +187,12 @@ func TestCompress_LevelClamping(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compress level=-100 failed: %v", err)
 	}
+
 	cmpZero, err := Compress(data, &CompressOptions{Level: 0})
 	if err != nil {
 		t.Fatalf("Compress level=0 failed: %v", err)
 	}
+
 	if !bytes.Equal(cmpNeg, cmpZero) {
 		t.Fatal("negative level should be clamped to level 0")
 	}
@@ -187,10 +201,12 @@ func TestCompress_LevelClamping(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Compress level=100 failed: %v", err)
 	}
+
 	cmpNine, err := Compress(data, &CompressOptions{Level: 9})
 	if err != nil {
 		t.Fatalf("Compress level=9 failed: %v", err)
 	}
+
 	if !bytes.Equal(cmpHigh, cmpNine) {
 		t.Fatal("level > 9 should be clamped to level 9")
 	}
@@ -241,19 +257,23 @@ func TestCompressIntoMatchesCompress(t *testing.T) {
 	for _, in := range testInputSet(t) {
 		for _, level := range []int{-7, 0, 1, 2, 5, 9, 15} {
 			opts := &CompressOptions{Level: level}
+
 			want, err := Compress(in.data, opts)
 			if err != nil {
 				t.Fatalf("Compress failed for %s level %d: %v", in.name, level, err)
 			}
 
 			dst := make([]byte, MaxCompressedSize(len(in.data)))
+
 			got, err := CompressInto(in.data, dst, opts)
 			if err != nil {
 				t.Fatalf("CompressInto failed for %s level %d: %v", in.name, level, err)
 			}
+
 			if !bytes.Equal(got, want) {
 				t.Fatalf("compressed output mismatch for %s level %d", in.name, level)
 			}
+
 			if len(got) > 0 && &got[0] != &dst[0] {
 				t.Fatalf("CompressInto did not reuse dst for %s level %d", in.name, level)
 			}
@@ -279,6 +299,7 @@ func TestAppendCompressPreservesPrefixAndReusesCapacity(t *testing.T) {
 
 	for _, level := range []int{1, 9} {
 		opts := &CompressOptions{Level: level}
+
 		want, err := Compress(data, opts)
 		if err != nil {
 			t.Fatalf("Compress failed for level %d: %v", level, err)
@@ -286,16 +307,20 @@ func TestAppendCompressPreservesPrefixAndReusesCapacity(t *testing.T) {
 
 		dst := make([]byte, len(prefix), len(prefix)+MaxCompressedSize(len(data)))
 		copy(dst, prefix)
+
 		got, err := AppendCompress(dst, data, opts)
 		if err != nil {
 			t.Fatalf("AppendCompress failed for level %d: %v", level, err)
 		}
+
 		if !bytes.Equal(got[:len(prefix)], prefix) {
 			t.Fatalf("prefix changed for level %d", level)
 		}
+
 		if !bytes.Equal(got[len(prefix):], want) {
 			t.Fatalf("compressed output mismatch for level %d", level)
 		}
+
 		if &got[0] != &dst[0] {
 			t.Fatalf("AppendCompress did not reuse dst capacity for level %d", level)
 		}
@@ -305,6 +330,7 @@ func TestAppendCompressPreservesPrefixAndReusesCapacity(t *testing.T) {
 func TestAppendCompressGrowsDestination(t *testing.T) {
 	data := bytes.Repeat([]byte("grow-destination"), 1024)
 	prefix := []byte("prefix:")
+
 	want, err := Compress(data, nil)
 	if err != nil {
 		t.Fatalf("Compress failed: %v", err)
@@ -314,6 +340,7 @@ func TestAppendCompressGrowsDestination(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AppendCompress failed: %v", err)
 	}
+
 	if !bytes.Equal(got[len(prefix):], want) {
 		t.Fatal("compressed output mismatch")
 	}
@@ -322,6 +349,7 @@ func TestAppendCompressGrowsDestination(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decompress failed: %v", err)
 	}
+
 	if !bytes.Equal(out, data) {
 		t.Fatal("round-trip mismatch")
 	}
@@ -333,25 +361,30 @@ func TestEncoderMatchesPackageCompression(t *testing.T) {
 	for _, in := range testInputSet(t) {
 		for _, level := range []int{0, 1, 2, 5, 9, 15} {
 			opts := &CompressOptions{Level: level}
+
 			want, err := Compress(in.data, opts)
 			if err != nil {
 				t.Fatalf("Compress failed for %s level %d: %v", in.name, level, err)
 			}
 
 			dst := make([]byte, MaxCompressedSize(len(in.data)))
+
 			got, err := encoder.CompressInto(in.data, dst, opts)
 			if err != nil {
 				t.Fatalf("Encoder.CompressInto failed for %s level %d: %v", in.name, level, err)
 			}
+
 			if !bytes.Equal(got, want) {
 				t.Fatalf("compressed output mismatch for %s level %d", in.name, level)
 			}
 
 			prefix := []byte("prefix:")
+
 			appended, err := encoder.AppendCompress(append([]byte(nil), prefix...), in.data, opts)
 			if err != nil {
 				t.Fatalf("Encoder.AppendCompress failed for %s level %d: %v", in.name, level, err)
 			}
+
 			if !bytes.Equal(appended[:len(prefix)], prefix) || !bytes.Equal(appended[len(prefix):], want) {
 				t.Fatalf("appended output mismatch for %s level %d", in.name, level)
 			}
@@ -367,11 +400,13 @@ func TestNewEncoderLazilyAllocatesDictionary(t *testing.T) {
 
 	data := bytes.Repeat([]byte("lazy encoder state"), 64)
 	dst := make([]byte, MaxCompressedSize(len(data)))
+
 	for _, level := range []int{0, 1} {
 		compressed, err := encoder.CompressInto(data, dst, &CompressOptions{Level: level})
 		if err != nil {
 			t.Fatalf("level %d: CompressInto failed: %v", level, err)
 		}
+
 		if encoder.dict != nil {
 			t.Fatalf("level %d initialized the high-compression dictionary", level)
 		}
@@ -380,20 +415,24 @@ func TestNewEncoderLazilyAllocatesDictionary(t *testing.T) {
 		if err != nil {
 			t.Fatalf("level %d: Decompress failed: %v", level, err)
 		}
+
 		if !bytes.Equal(decoded, data) {
 			t.Fatalf("level %d: round-trip mismatch", level)
 		}
 	}
 
 	var dict *hcCompressorDict
+
 	for _, level := range []int{2, 9} {
 		compressed, err := encoder.CompressInto(data, dst, &CompressOptions{Level: level})
 		if err != nil {
 			t.Fatalf("level %d: CompressInto failed: %v", level, err)
 		}
+
 		if encoder.dict == nil {
 			t.Fatalf("level %d did not initialize the high-compression dictionary", level)
 		}
+
 		if dict == nil {
 			dict = encoder.dict
 		} else if encoder.dict != dict {
@@ -404,6 +443,7 @@ func TestNewEncoderLazilyAllocatesDictionary(t *testing.T) {
 		if err != nil {
 			t.Fatalf("level %d: Decompress failed: %v", level, err)
 		}
+
 		if !bytes.Equal(decoded, data) {
 			t.Fatalf("level %d: round-trip mismatch", level)
 		}
@@ -426,9 +466,11 @@ func TestMaxCompressedSize(t *testing.T) {
 			t.Fatalf("MaxCompressedSize(%d) = %d, want at least %d", size, got, size+3)
 		}
 	}
+
 	if got := MaxCompressedSize(-1); got != -1 {
 		t.Fatalf("MaxCompressedSize(-1) = %d, want -1", got)
 	}
+
 	if got := MaxCompressedSize(math.MaxInt); got != -1 {
 		t.Fatalf("MaxCompressedSize(math.MaxInt) = %d, want -1", got)
 	}
@@ -451,6 +493,7 @@ func TestCompressBufferPoolRetentionLimit(t *testing.T) {
 
 	oversized := &hcCompressBuffer{data: make([]byte, hcMaxRetainedCompressBuffer+1)}
 	releaseCompressBuffer(oversized)
+
 	if oversized.data != nil {
 		t.Fatal("oversized buffer still references its backing array")
 	}
@@ -476,6 +519,7 @@ func TestCompress999GoldenOutput(t *testing.T) {
 	for _, input := range inputs {
 		for _, level := range []int{2, 5, 9} {
 			name := fmt.Sprintf("%s/level-%d", input.name, level)
+
 			compressed, err := Compress(input.data, &CompressOptions{Level: level})
 			if err != nil {
 				t.Fatalf("%s: Compress failed: %v", name, err)
@@ -491,6 +535,7 @@ func TestCompress999GoldenOutput(t *testing.T) {
 
 func TestCompress999RoundTripAfterDictionaryWrap(t *testing.T) {
 	data := benchmarkRandomBytes(68551)
+
 	compressed, err := Compress(data, &CompressOptions{Level: 9})
 	if err != nil {
 		t.Fatalf("Compress failed: %v", err)
@@ -500,6 +545,7 @@ func TestCompress999RoundTripAfterDictionaryWrap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decompress failed: %v", err)
 	}
+
 	if !bytes.Equal(decoded, data) {
 		t.Fatalf("round-trip mismatch at byte %d", firstMismatchBytes(decoded, data))
 	}
@@ -507,18 +553,19 @@ func TestCompress999RoundTripAfterDictionaryWrap(t *testing.T) {
 
 func firstMismatchBytes(left, right []byte) int {
 	limit := min(len(left), len(right))
-	for i := 0; i < limit; i++ {
+	for i := range limit {
 		if left[i] != right[i] {
 			return i
 		}
 	}
+
 	return limit
 }
 
 func FuzzCompressDecompressRoundTrip(f *testing.F) {
 	f.Add([]byte(""), uint8(0))
 	f.Add([]byte("hello world"), uint8(1))
-	f.Add(bytes.Repeat([]byte{0x00}, 1024), uint8(9))
+	f.Add(make([]byte, 1024), uint8(9))
 	f.Add(bytes.Repeat([]byte("abc"), 500), uint8(7))
 
 	// Seeds large enough to cycle the 999-path ring window at least once
@@ -528,15 +575,17 @@ func FuzzCompressDecompressRoundTrip(f *testing.F) {
 	for i := range ringOnce {
 		ringOnce[i] = byte(i*17 + 3)
 	}
+
 	f.Add(ringOnce, uint8(9))
 
 	ringTwice := make([]byte, hcMaxDist*2+1024)
 	for i := range ringTwice {
 		ringTwice[i] = byte(i * 251)
 	}
+
 	f.Add(ringTwice, uint8(5))
 
-	f.Add(bytes.Repeat([]byte{0x00}, hcMaxDist+1), uint8(9))
+	f.Add(make([]byte, hcMaxDist+1), uint8(9))
 	f.Add(bytes.Repeat([]byte("xy"), hcMaxDist/2+1), uint8(7))
 
 	f.Fuzz(func(t *testing.T, data []byte, level uint8) {
@@ -562,10 +611,12 @@ func FuzzCompressDecompressRoundTrip(f *testing.F) {
 		}
 
 		dst := make([]byte, MaxCompressedSize(len(data)))
+
 		into, err := CompressInto(data, dst, &CompressOptions{Level: lvl})
 		if err != nil {
 			t.Fatalf("CompressInto failed: %v", err)
 		}
+
 		if !bytes.Equal(into, cmp) {
 			t.Fatal("CompressInto output differs from Compress")
 		}
@@ -574,6 +625,7 @@ func FuzzCompressDecompressRoundTrip(f *testing.F) {
 		if err != nil {
 			t.Fatalf("AppendCompress failed: %v", err)
 		}
+
 		if !bytes.Equal(appended, cmp) {
 			t.Fatal("AppendCompress output differs from Compress")
 		}

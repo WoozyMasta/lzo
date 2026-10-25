@@ -125,6 +125,7 @@ func compress999Level(in []byte, level int) ([]byte, error) {
 	if level < 1 {
 		level = 1
 	}
+
 	if level > 9 {
 		level = 9
 	}
@@ -142,6 +143,7 @@ func compress999Level(in []byte, level int) ([]byte, error) {
 
 	out := make([]byte, outLen)
 	copy(out, temp.data[:outLen])
+
 	return out, nil
 }
 
@@ -186,6 +188,7 @@ func compress999NoAlloc(in []byte, out []byte, dict *hcCompressorDict, level int
 			// No encodable match yet: grow literal run and try again at next position.
 			literalLen++
 			matchOff, matchLen = dict.advance(&state, 0, &bestOffsets, false, searchDepth)
+
 			continue
 		}
 
@@ -214,9 +217,11 @@ func compress999NoAlloc(in []byte, out []byte, dict *hcCompressorDict, level int
 	if err := writeByte(out, &outPos, markerM4|1); err != nil {
 		return 0, err
 	}
+
 	if err := writeByte(out, &outPos, 0); err != nil {
 		return 0, err
 	}
+
 	if err := writeByte(out, &outPos, 0); err != nil {
 		return 0, err
 	}
@@ -243,6 +248,7 @@ func acquireCompressBuffer(size int) *hcCompressBuffer {
 	if buf, ok := hcCompressBufferPool.Get().(*hcCompressBuffer); ok {
 		if cap(buf.data) >= size {
 			buf.data = buf.data[:size]
+
 			return buf
 		}
 	}
@@ -256,8 +262,10 @@ func releaseCompressBuffer(buf *hcCompressBuffer) {
 	if buf == nil {
 		return
 	}
+
 	if !canRetainCompressBuffer(buf) {
 		buf.data = nil
+
 		return
 	}
 
@@ -285,12 +293,14 @@ func (d *hcCompressorDict) init(state *hcState) {
 	if state.windSize > 0 {
 		copy(d.buffer[:state.windSize], state.src[:state.windSize])
 	}
+
 	state.inPos += state.windSize
 
 	// Ensure first key derivation is always safe even on tiny inputs.
 	if state.windSize < 3 {
 		start := state.windB + state.windSize
 		end := start + (3 - state.windSize)
+
 		for i := start; i < end; i++ {
 			d.buffer[i] = 0
 		}
@@ -298,7 +308,13 @@ func (d *hcCompressorDict) init(state *hcState) {
 }
 
 // advance updates the dictionary window and returns the best current match.
-func (d *hcCompressorDict) advance(state *hcState, prevLen int, bestOffsets *hcBestOffsets, skip bool, searchDepth int) (int, int) {
+func (d *hcCompressorDict) advance(
+	state *hcState,
+	prevLen int,
+	bestOffsets *hcBestOffsets,
+	skip bool,
+	searchDepth int,
+) (int, int) {
 	// After emitting a match we still need to insert skipped bytes into both hash tables,
 	// but we do not need to search from each of those intermediate positions.
 	if skip && prevLen > 1 {
@@ -313,6 +329,7 @@ func (d *hcCompressorDict) advance(state *hcState, prevLen int, bestOffsets *hcB
 	matchOff := 0
 	matchPos := 0
 	bestPosByLen := [hcBestTableSize]int{}
+
 	var touched uint64
 
 	head, count := d.match3.advance(state, &d.buffer, searchDepth)
@@ -321,12 +338,14 @@ func (d *hcCompressorDict) advance(state *hcState, prevLen int, bestOffsets *hcB
 	}
 
 	stop := false
+
 	if matchLen >= state.windSize {
 		// Reached lookahead end: no useful match can start here anymore.
 		if state.windSize == 0 {
 			stop = true
 		}
-		d.match3.bestLen[state.windB] = hcMaxMatchLen + 1 //nolint:gosec // G115: fixed 2049 fits uint16
+
+		d.match3.bestLen[state.windB] = hcMaxMatchLen + 1
 	} else {
 		// Search 3-byte hash chain candidates from newest to older positions.
 		if state.windSize >= 3 {
@@ -361,7 +380,9 @@ func (d *hcCompressorDict) advance(state *hcState, prevLen int, bestOffsets *hcB
 					if next == hcNilNode {
 						break
 					}
+
 					node = int(next)
+
 					continue
 				}
 
@@ -396,6 +417,7 @@ func (d *hcCompressorDict) advance(state *hcState, prevLen int, bestOffsets *hcB
 				if next == hcNilNode {
 					break
 				}
+
 				node = int(next)
 			}
 		}
@@ -404,14 +426,17 @@ func (d *hcCompressorDict) advance(state *hcState, prevLen int, bestOffsets *hcB
 			matchOff = state.posToOffset(matchPos)
 		}
 
-		d.match3.bestLen[state.windB] = uint16(matchLen) //nolint:gosec // G115: bounded by window size
+		d.match3.bestLen[state.windB] = uint16(matchLen)
+
 		for stale := bestOffsets.touched &^ touched; stale != 0; stale &= stale - 1 {
 			bestOffsets.offsets[bits.TrailingZeros64(stale)] = 0
 		}
+
 		for current := touched; current != 0; current &= current - 1 {
 			length := bits.TrailingZeros64(current)
 			bestOffsets.offsets[length] = state.posToOffset(bestPosByLen[length] - 1)
 		}
+
 		bestOffsets.touched = touched
 	}
 
@@ -425,6 +450,7 @@ func (d *hcCompressorDict) advance(state *hcState, prevLen int, bestOffsets *hcB
 	} else {
 		state.bufSize = state.windSize + 1
 	}
+
 	state.bufPos = state.inPos - state.bufSize
 
 	return matchOff, matchLen
@@ -455,6 +481,7 @@ func (s *hcState) getByte(buffer *[hcBufferGuardSize]byte) {
 		if s.windSize > 0 {
 			s.windSize--
 		}
+
 		buffer[s.windE] = 0
 
 		// Keep guard bytes coherent after input is exhausted.
@@ -479,6 +506,7 @@ func (s *hcState) posToOffset(pos int) int {
 	if s.windB > pos {
 		return s.windB - pos
 	}
+
 	return hcBufferSize - (pos - s.windB)
 }
 
@@ -510,15 +538,18 @@ func (m *hcMatch3Table) advance(state *hcState, buffer *[hcBufferGuardSize]byte,
 
 	m.chain[state.windB] = head
 	m.chainSz[key]++
+
 	if count > hcMaxMatchLen {
 		count = hcMaxMatchLen
 	}
+
 	if searchDepth > 0 && count > searchDepth {
 		count = searchDepth
 	}
 
 	m.slotKey[state.windB] = uint16(key) //nolint:gosec // G115: key is bounded by hcHashSize (0x4000)
 	m.head[key] = uint16(state.windB)    //nolint:gosec // G115: ring index always fits uint16
+
 	return head, count
 }
 
@@ -585,9 +616,11 @@ func findBetterMatch(bestOffsetByLen []int, matchLen *int, matchOff *int) {
 	if *matchOff > maxOffsetM2 && *matchLen >= minLenM2+1 && *matchLen <= maxLenM2+1 {
 		shorterLen := *matchLen - 1
 		shorterOff := bestOffsetAt(bestOffsetByLen, shorterLen)
+
 		if shorterOff != 0 && shorterOff <= maxOffsetM2 {
 			*matchLen = shorterLen
 			*matchOff = shorterOff
+
 			return
 		}
 	}
@@ -596,9 +629,11 @@ func findBetterMatch(bestOffsetByLen []int, matchLen *int, matchOff *int) {
 	if *matchOff > maxOffsetM3 && *matchLen >= maxLenM4+1 && *matchLen <= maxLenM2+2 {
 		shorterLen := *matchLen - 2
 		shorterOff := bestOffsetAt(bestOffsetByLen, shorterLen)
+
 		if shorterOff != 0 && shorterOff <= maxOffsetM2 {
 			*matchLen = shorterLen
 			*matchOff = shorterOff
+
 			return
 		}
 	}
@@ -607,6 +642,7 @@ func findBetterMatch(bestOffsetByLen []int, matchLen *int, matchOff *int) {
 	if *matchOff > maxOffsetM3 && *matchLen >= maxLenM4+1 && *matchLen <= maxLenM3+1 {
 		shorterLen := *matchLen - 1
 		shorterOff := bestOffsetAt(bestOffsetByLen, shorterLen)
+
 		if shorterOff != 0 && shorterOff <= maxOffsetM3 {
 			*matchLen = shorterLen
 			*matchOff = shorterOff
@@ -641,6 +677,7 @@ func encodeLiteralRun(out []byte, outPos *int, in []byte, literalStart, literalL
 		if *outPos < 2 {
 			return ErrCompressInternal
 		}
+
 		out[*outPos-2] |= opcodeByte(literalLen)
 
 	// Medium literal runs use one explicit length byte.
@@ -654,6 +691,7 @@ func encodeLiteralRun(out []byte, outPos *int, in []byte, literalStart, literalL
 		if err := writeByte(out, outPos, 0); err != nil {
 			return err
 		}
+
 		if err := writeZeroByteLength(out, outPos, literalLen-18); err != nil {
 			return err
 		}
@@ -671,6 +709,7 @@ func encodeLookbackMatch(out []byte, outPos *int, matchLen, matchOff, lastLitera
 		if err := writeByte(out, outPos, opcodeByte(markerM1|((matchOff&0x3)<<2))); err != nil {
 			return err
 		}
+
 		return writeByte(out, outPos, opcodeByte(matchOff>>2))
 
 	// M2, short/medium distance class.
@@ -679,6 +718,7 @@ func encodeLookbackMatch(out []byte, outPos *int, matchLen, matchOff, lastLitera
 		if err := writeByte(out, outPos, opcodeByte((matchLen-1)<<5|((matchOff&0x7)<<2))); err != nil {
 			return err
 		}
+
 		return writeByte(out, outPos, opcodeByte(matchOff>>3))
 
 	// M1 special case after >=4 literals (LZO opcode quirk).
@@ -687,11 +727,13 @@ func encodeLookbackMatch(out []byte, outPos *int, matchLen, matchOff, lastLitera
 		if err := writeByte(out, outPos, opcodeByte(markerM1|((matchOff&0x3)<<2))); err != nil {
 			return err
 		}
+
 		return writeByte(out, outPos, opcodeByte(matchOff>>2))
 
 	// M3, longer match with medium distance.
 	case matchOff <= maxOffsetM3:
 		matchOff--
+
 		if matchLen <= maxLenM3 {
 			if err := writeByte(out, outPos, opcodeByte(markerM3|(matchLen-2))); err != nil {
 				return err
@@ -700,6 +742,7 @@ func encodeLookbackMatch(out []byte, outPos *int, matchLen, matchOff, lastLitera
 			if err := writeByte(out, outPos, opcodeByte(markerM3)); err != nil {
 				return err
 			}
+
 			if err := writeZeroByteLength(out, outPos, matchLen-maxLenM3); err != nil {
 				return err
 			}
@@ -708,12 +751,14 @@ func encodeLookbackMatch(out []byte, outPos *int, matchLen, matchOff, lastLitera
 		if err := writeByte(out, outPos, opcodeByte((matchOff&0x3f)<<2)); err != nil {
 			return err
 		}
+
 		return writeByte(out, outPos, opcodeByte(matchOff>>6))
 
 	// M4, farthest distance class.
 	case matchOff <= maxOffsetM4:
 		matchOff -= 0x4000
 		head := (matchOff & 0x4000) >> 11
+
 		if matchLen <= maxLenM4 {
 			if err := writeByte(out, outPos, opcodeByte(markerM4|head|(matchLen-2))); err != nil {
 				return err
@@ -722,6 +767,7 @@ func encodeLookbackMatch(out []byte, outPos *int, matchLen, matchOff, lastLitera
 			if err := writeByte(out, outPos, opcodeByte(markerM4|head)); err != nil {
 				return err
 			}
+
 			if err := writeZeroByteLength(out, outPos, matchLen-maxLenM4); err != nil {
 				return err
 			}
@@ -730,6 +776,7 @@ func encodeLookbackMatch(out []byte, outPos *int, matchLen, matchOff, lastLitera
 		if err := writeByte(out, outPos, opcodeByte((matchOff&0x3f)<<2)); err != nil {
 			return err
 		}
+
 		return writeByte(out, outPos, opcodeByte(matchOff>>6))
 	}
 
@@ -742,6 +789,7 @@ func writeZeroByteLength(out []byte, outPos *int, length int) error {
 		if err := writeByte(out, outPos, 0); err != nil {
 			return err
 		}
+
 		length -= 255
 	}
 
@@ -756,6 +804,7 @@ func writeByte(out []byte, outPos *int, b byte) error {
 
 	out[*outPos] = b
 	*outPos++
+
 	return nil
 }
 
@@ -766,7 +815,9 @@ func writeSlice(out []byte, outPos *int, data []byte) error {
 	}
 
 	copy(out[*outPos:*outPos+len(data)], data)
+
 	*outPos += len(data)
+
 	return nil
 }
 
@@ -777,13 +828,16 @@ func countEqualBytes(buffer *[hcBufferGuardSize]byte, leftPos, rightPos, matched
 	for leftPos+matched+8 <= leftLimit && rightPos+matched+8 <= hcBufferGuardSize {
 		leftWord := *(*uint64)(unsafe.Pointer(&buffer[leftPos+matched]))
 		rightWord := *(*uint64)(unsafe.Pointer(&buffer[rightPos+matched]))
+
 		if leftWord == rightWord {
 			matched += 8
+
 			continue
 		}
 
 		diff := leftWord ^ rightWord
 		matched += bits.TrailingZeros64(diff) >> 3
+
 		return matched
 	}
 
@@ -801,6 +855,7 @@ func countEqualBytes(buffer *[hcBufferGuardSize]byte, leftPos, rightPos, matched
 func match3Key(buffer *[hcBufferGuardSize]byte, pos int) int {
 	// One unaligned 32-bit load is cheaper than 3 separate byte loads in this hot path.
 	v := *(*uint32)(unsafe.Pointer(&buffer[pos])) & 0x00ffffff
+
 	return int((v * 0x1e35a7bd) >> (32 - 14))
 }
 

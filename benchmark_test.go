@@ -25,12 +25,14 @@ type benchmarkCase struct {
 func benchmarkRandomBytes(size int) []byte {
 	data := make([]byte, size)
 	state := uint64(0x9e3779b97f4a7c15)
+
 	for i := range data {
 		state ^= state << 13
 		state ^= state >> 7
 		state ^= state << 17
 		data[i] = byte(state)
 	}
+
 	return data
 }
 
@@ -38,12 +40,14 @@ func benchmarkRandomBytes(size int) []byte {
 func benchmarkMixedBytes(size int) []byte {
 	data := benchmarkRandomBytes(size)
 	pattern := []byte("level=info component=lzo message=benchmark payload=0123456789abcdef\n")
+
 	for start := 0; start < len(data); start += 4096 {
 		end := min(start+3072, len(data))
 		for pos := start; pos < end; pos += len(pattern) {
 			copy(data[pos:end], pattern)
 		}
 	}
+
 	return data
 }
 
@@ -52,14 +56,17 @@ func benchmarkTokenHeavyBytes(size int) []byte {
 	data := make([]byte, size)
 	prefixes := benchmarkRandomBytes(64 * 4)
 	random := benchmarkRandomBytes(size)
+
 	for pos := 0; pos < len(data); pos += 8 {
 		prefix := ((pos / 8) * 29 % 64) * 4
 		n := min(4, len(data)-pos)
 		copy(data[pos:pos+n], prefixes[prefix:prefix+n])
+
 		if pos+n < len(data) {
 			copy(data[pos+n:min(pos+8, len(data))], random[pos+n:min(pos+8, len(data))])
 		}
 	}
+
 	return data
 }
 
@@ -77,6 +84,7 @@ func benchmarkCompressionInputs() []benchmarkInput {
 // benchmarkDecompressionInputs adds the token-heavy corpus to compression inputs.
 func benchmarkDecompressionInputs() []benchmarkInput {
 	inputs := benchmarkCompressionInputs()
+
 	return append(inputs, benchmarkInput{
 		data: benchmarkTokenHeavyBytes(256 << 10),
 	})
@@ -85,6 +93,7 @@ func benchmarkDecompressionInputs() []benchmarkInput {
 // reportCompressionMetrics records output size and compression ratio.
 func reportCompressionMetrics(b *testing.B, compressed, input []byte) {
 	b.ReportMetric(float64(len(compressed)), "compressed-B")
+
 	if len(input) > 0 {
 		b.ReportMetric(float64(len(compressed))*100/float64(len(input)), "ratio-%")
 	}
@@ -108,6 +117,7 @@ func BenchmarkCompressInto(b *testing.B) {
 		b.Run(tc.name, func(b *testing.B) {
 			opts := &CompressOptions{Level: tc.level}
 			dst := make([]byte, MaxCompressedSize(len(tc.input.data)))
+
 			compressed, err := CompressInto(tc.input.data, dst, opts)
 			if err != nil {
 				b.Fatalf("setup CompressInto failed: %v", err)
@@ -145,6 +155,7 @@ func BenchmarkDecompressInto(b *testing.B) {
 		if err != nil {
 			b.Fatalf("setup Compress failed for %s: %v", tc.name, err)
 		}
+
 		dst := make([]byte, len(tc.input.data))
 		if _, err := DecompressInto(compressed, dst); err != nil {
 			b.Fatalf("setup DecompressInto failed for %s: %v", tc.name, err)

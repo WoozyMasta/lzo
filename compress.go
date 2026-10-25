@@ -27,6 +27,7 @@ func Compress(src []byte, opts *CompressOptions) ([]byte, error) {
 	if opts == nil {
 		opts = DefaultCompressOptions()
 	}
+
 	level := max(opts.Level, 0)
 
 	if level <= 1 {
@@ -36,6 +37,7 @@ func Compress(src []byte, opts *CompressOptions) ([]byte, error) {
 		result := make([]byte, len(tmp))
 		copy(result, tmp)
 		releaseCompressBuffer(buf)
+
 		return result, nil
 	}
 
@@ -84,6 +86,7 @@ func AppendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
 	if err != nil {
 		return dst[:start], err
 	}
+
 	return dst[:start+len(out)], nil
 }
 
@@ -103,6 +106,7 @@ func (e *Encoder) AppendCompress(dst, src []byte, opts *CompressOptions) ([]byte
 	if err != nil {
 		return dst[:start], err
 	}
+
 	return dst[:start+len(out)], nil
 }
 
@@ -117,6 +121,7 @@ func MaxCompressedSize(srcLen int) int {
 	if size < srcLen || size > math.MaxInt-67 {
 		return -1
 	}
+
 	return size + 67
 }
 
@@ -124,6 +129,7 @@ func appendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
 	if opts == nil {
 		opts = DefaultCompressOptions()
 	}
+
 	level := opts.Level
 	level = max(level, 0)
 
@@ -133,12 +139,14 @@ func appendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
 
 	level = min(level, 9)
 	dict := acquireCompressorDict()
+
 	defer releaseCompressorDict(dict)
 
 	outLen, err := compress999NoAlloc(src, dst[:cap(dst)], dict, level)
 	if err != nil {
 		return nil, err
 	}
+
 	return dst[:outLen], nil
 }
 
@@ -146,6 +154,7 @@ func (e *Encoder) appendCompress(dst, src []byte, opts *CompressOptions) ([]byte
 	if opts == nil {
 		opts = DefaultCompressOptions()
 	}
+
 	level := max(opts.Level, 0)
 	if level <= 1 {
 		return compress1xFast(dst, src), nil
@@ -159,6 +168,7 @@ func (e *Encoder) appendCompress(dst, src []byte, opts *CompressOptions) ([]byte
 	if err != nil {
 		return nil, err
 	}
+
 	return dst[:outLen], nil
 }
 

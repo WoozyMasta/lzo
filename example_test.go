@@ -13,6 +13,7 @@ import (
 
 func ExampleCompress() {
 	input := []byte("LZO1X data")
+
 	compressed, err := lzo.Compress(input, nil)
 	if err != nil {
 		panic(err)
@@ -27,40 +28,47 @@ func ExampleCompress() {
 	}
 
 	fmt.Println(string(decoded))
+
 	// Output: LZO1X data
 }
 
 func ExampleCompressInto() {
 	input := []byte("caller-owned buffers")
 	compressedBuffer := make([]byte, lzo.MaxCompressedSize(len(input)))
+
 	compressed, err := lzo.CompressInto(input, compressedBuffer, nil)
 	if err != nil {
 		panic(err)
 	}
 
 	decodedBuffer := make([]byte, len(input))
+
 	decoded, err := lzo.DecompressInto(compressed, decodedBuffer)
 	if err != nil {
 		panic(err)
 	}
 
 	fmt.Println(string(decoded))
+
 	// Output: caller-owned buffers
 }
 
 func ExampleDecompressN() {
 	firstInput := []byte("first block")
 	secondInput := []byte("second block")
+
 	first, err := lzo.Compress(firstInput, nil)
 	if err != nil {
 		panic(err)
 	}
+
 	second, err := lzo.Compress(secondInput, nil)
 	if err != nil {
 		panic(err)
 	}
 
 	stream := append(append([]byte(nil), first...), second...)
+
 	firstOutput, nRead, err := lzo.DecompressN(
 		stream,
 		lzo.DefaultDecompressOptions(len(firstInput)),
@@ -68,6 +76,7 @@ func ExampleDecompressN() {
 	if err != nil {
 		panic(err)
 	}
+
 	secondOutput, _, err := lzo.DecompressN(
 		stream[nRead:],
 		lzo.DefaultDecompressOptions(len(secondInput)),
@@ -78,6 +87,7 @@ func ExampleDecompressN() {
 
 	fmt.Println(string(firstOutput))
 	fmt.Println(string(secondOutput))
+
 	// Output:
 	// first block
 	// second block
@@ -85,6 +95,7 @@ func ExampleDecompressN() {
 
 func ExampleDecompressFromReader() {
 	input := []byte("bounded reader input")
+
 	compressed, err := lzo.Compress(input, nil)
 	if err != nil {
 		panic(err)
@@ -92,12 +103,14 @@ func ExampleDecompressFromReader() {
 
 	opts := lzo.DefaultDecompressOptions(len(input))
 	opts.MaxInputSize = len(compressed)
+
 	decoded, err := lzo.DecompressFromReader(bytes.NewReader(compressed), opts)
 	if err != nil {
 		panic(err)
 	}
 
 	fmt.Println(string(decoded))
+
 	// Output: bounded reader input
 }
 
@@ -123,6 +136,7 @@ func ExampleEncoder_CompressInto() {
 
 		fmt.Println(string(decoded))
 	}
+
 	// Output:
 	// first record
 	// second record
