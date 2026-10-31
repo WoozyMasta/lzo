@@ -274,6 +274,7 @@ func releaseCompressBuffer(buf *hcCompressBuffer) {
 	hcCompressBufferPool.Put(buf)
 }
 
+// canRetainCompressBuffer reports whether buf is within the pool retention limit.
 func canRetainCompressBuffer(buf *hcCompressBuffer) bool {
 	return buf != nil && cap(buf.data) <= hcMaxRetainedCompressBuffer
 }

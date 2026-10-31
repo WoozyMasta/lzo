@@ -125,6 +125,8 @@ func MaxCompressedSize(srcLen int) int {
 	return size + 67
 }
 
+// appendCompress compresses src into dst
+// using a pooled dictionary for high-compression levels.
 func appendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
 	if opts == nil {
 		opts = DefaultCompressOptions()
@@ -150,6 +152,8 @@ func appendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
 	return dst[:outLen], nil
 }
 
+// appendCompress compresses src into dst using e's
+// reusable dictionary for high-compression levels.
 func (e *Encoder) appendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
 	if opts == nil {
 		opts = DefaultCompressOptions()

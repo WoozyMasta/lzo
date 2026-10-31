@@ -14,7 +14,8 @@ const (
 	maxOffsetM4 = 0xbfff
 	maxOffsetMX = maxOffsetM1 + maxOffsetM2
 
-	// Base distance of the short-match form selected after a four-literal tail.
+	// shortMatchBaseOffset is the base distance
+	// of the short-match form after a four-literal tail.
 	shortMatchBaseOffset = maxOffsetM2
 )
 

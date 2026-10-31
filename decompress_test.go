@@ -11,10 +11,12 @@ import (
 	"testing"
 )
 
+// countingReader generates bytes and tracks how much input was read.
 type countingReader struct {
 	n int
 }
 
+// copyBackRef validates and expands a back-reference in dst for decoder tests.
 func copyBackRef(dst []byte, outputPos, dist, length int) error {
 	matchPos := outputPos - dist
 	if matchPos < 0 {
@@ -30,6 +32,7 @@ func copyBackRef(dst []byte, outputPos, dist, length int) error {
 	return nil
 }
 
+// Read fills p with deterministic bytes and records the number of bytes read.
 func (r *countingReader) Read(p []byte) (int, error) {
 	for i := range p {
 		p[i] = byte(i)
@@ -40,6 +43,7 @@ func (r *countingReader) Read(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// TestDecompress_OptionsRequired verifies that decompression APIs reject missing options.
 func TestDecompress_OptionsRequired(t *testing.T) {
 	_, err := Decompress([]byte{0x11, 0x00}, nil)
 	if !errors.Is(err, ErrOptionsRequired) {
@@ -52,6 +56,7 @@ func TestDecompress_OptionsRequired(t *testing.T) {
 	}
 }
 
+// TestDecompress_EmptyInput verifies that an empty compressed block returns ErrEmptyInput.
 func TestDecompress_EmptyInput(t *testing.T) {
 	_, err := Decompress(nil, DefaultDecompressOptions(0))
 	if !errors.Is(err, ErrEmptyInput) {
@@ -59,6 +64,7 @@ func TestDecompress_EmptyInput(t *testing.T) {
 	}
 }
 
+// TestDecompress_OutputCanBeShorterThanOutLen verifies that OutLen is a maximum output size.
 func TestDecompress_OutputCanBeShorterThanOutLen(t *testing.T) {
 	data := bytes.Repeat([]byte("short-output"), 32)
 
@@ -77,6 +83,7 @@ func TestDecompress_OutputCanBeShorterThanOutLen(t *testing.T) {
 	}
 }
 
+// TestDecompress_CanonicalLZO1XStream verifies decoding of a documented LZO1X stream.
 func TestDecompress_CanonicalLZO1XStream(t *testing.T) {
 	// Canonical stream from the lzokay-rs documentation; expands to 512 zero bytes.
 	compressed := []byte{0x12, 0x00, 0x20, 0x00, 0xdf, 0x00, 0x00, 0x11, 0x00, 0x00}
@@ -91,6 +98,8 @@ func TestDecompress_CanonicalLZO1XStream(t *testing.T) {
 	}
 }
 
+// TestDecompress_TruncatedInputAlwaysFails
+// verifies that truncated compressed streams are rejected.
 func TestDecompress_TruncatedInputAlwaysFails(t *testing.T) {
 	data := bytes.Repeat([]byte("0123456789abcdef"), 256)
 
@@ -114,6 +123,7 @@ func TestDecompress_TruncatedInputAlwaysFails(t *testing.T) {
 	}
 }
 
+// TestDecompress_OutLenTooSmall verifies that output exceeding OutLen is rejected.
 func TestDecompress_OutLenTooSmall(t *testing.T) {
 	data := bytes.Repeat([]byte("AABBCCDDEEFF"), 512)
 
@@ -132,6 +142,8 @@ func TestDecompress_OutLenTooSmall(t *testing.T) {
 	}
 }
 
+// TestDecompressFromReader_MaxInputSize
+// verifies rejection when reader input exceeds its configured limit.
 func TestDecompressFromReader_MaxInputSize(t *testing.T) {
 	data := bytes.Repeat([]byte("xyz"), 200)
 
@@ -149,6 +161,8 @@ func TestDecompressFromReader_MaxInputSize(t *testing.T) {
 	}
 }
 
+// TestDecompressFromReader_MaxInputSizeBoundsRead
+// verifies that reading stops at the limit plus one byte.
 func TestDecompressFromReader_MaxInputSizeBoundsRead(t *testing.T) {
 	const maxInputSize = 1024
 
@@ -166,6 +180,8 @@ func TestDecompressFromReader_MaxInputSizeBoundsRead(t *testing.T) {
 	}
 }
 
+// TestDecompressFromReader_MaxInputSizeAllowsExactLimit
+// verifies that input at the limit is accepted.
 func TestDecompressFromReader_MaxInputSizeAllowsExactLimit(t *testing.T) {
 	data := bytes.Repeat([]byte("exact-limit"), 100)
 
@@ -187,6 +203,8 @@ func TestDecompressFromReader_MaxInputSizeAllowsExactLimit(t *testing.T) {
 	}
 }
 
+// TestDecompressFromReaderInto_ReusesCallerBuffer
+// verifies decoding into caller-owned memory.
 func TestDecompressFromReaderInto_ReusesCallerBuffer(t *testing.T) {
 	data := bytes.Repeat([]byte("reader-into"), 1024)
 
@@ -213,6 +231,8 @@ func TestDecompressFromReaderInto_ReusesCallerBuffer(t *testing.T) {
 	}
 }
 
+// TestDecompressFromReaderInto_ValidatesDestinationBeforeRead
+// verifies that an undersized dst is rejected before I/O.
 func TestDecompressFromReaderInto_ValidatesDestinationBeforeRead(t *testing.T) {
 	reader := &countingReader{}
 	_, err := DecompressFromReaderInto(reader, make([]byte, 7), DefaultDecompressOptions(8))
@@ -226,6 +246,8 @@ func TestDecompressFromReaderInto_ValidatesDestinationBeforeRead(t *testing.T) {
 	}
 }
 
+// TestDecompressFromReaderInto_MaxInputSizeBoundsRead
+// verifies that reader input is limited before decoding.
 func TestDecompressFromReaderInto_MaxInputSizeBoundsRead(t *testing.T) {
 	const maxInputSize = 1024
 
@@ -243,6 +265,8 @@ func TestDecompressFromReaderInto_MaxInputSizeBoundsRead(t *testing.T) {
 	}
 }
 
+// TestDecompressFromReaderInto_OptionsRequired
+// verifies that reader decoding rejects missing options.
 func TestDecompressFromReaderInto_OptionsRequired(t *testing.T) {
 	_, err := DecompressFromReaderInto(strings.NewReader("\x00"), nil, nil)
 	if !errors.Is(err, ErrOptionsRequired) {
@@ -250,6 +274,7 @@ func TestDecompressFromReaderInto_OptionsRequired(t *testing.T) {
 	}
 }
 
+// TestDecompressN_ReturnsConsumedBytes verifies block boundaries and trailing input handling.
 func TestDecompressN_ReturnsConsumedBytes(t *testing.T) {
 	data := bytes.Repeat([]byte("0123456789"), 100)
 
@@ -293,6 +318,7 @@ func TestDecompressN_ReturnsConsumedBytes(t *testing.T) {
 	}
 }
 
+// TestDecompressInto_ReusesCallerBuffer verifies decoding into caller-owned memory.
 func TestDecompressInto_ReusesCallerBuffer(t *testing.T) {
 	data := bytes.Repeat([]byte("decode-into"), 256)
 
@@ -321,6 +347,8 @@ func TestDecompressInto_ReusesCallerBuffer(t *testing.T) {
 	}
 }
 
+// TestDecompressNInto_ReturnsConsumedBytes
+// verifies the consumed length for a block with trailing data.
 func TestDecompressNInto_ReturnsConsumedBytes(t *testing.T) {
 	data := bytes.Repeat([]byte("concat-block"), 180)
 
@@ -346,6 +374,7 @@ func TestDecompressNInto_ReturnsConsumedBytes(t *testing.T) {
 	}
 }
 
+// TestDecompressInto_BufferTooSmall verifies the error returned for an undersized destination.
 func TestDecompressInto_BufferTooSmall(t *testing.T) {
 	data := bytes.Repeat([]byte("small-buffer"), 128)
 
@@ -360,6 +389,7 @@ func TestDecompressInto_BufferTooSmall(t *testing.T) {
 	}
 }
 
+// TestCopyBackRef verifies ordinary, overlapping, and invalid back-reference copies.
 func TestCopyBackRef(t *testing.T) {
 	t.Run("non-overlapping", func(t *testing.T) {
 		dst := []byte("abcdefghXXXXXXXX")
@@ -402,6 +432,8 @@ func TestCopyBackRef(t *testing.T) {
 	})
 }
 
+// TestCopyBackRefMatchesBytewiseReference
+// compares optimized copies with a byte-wise reference.
 func TestCopyBackRefMatchesBytewiseReference(t *testing.T) {
 	for outputPos := 1; outputPos <= 64; outputPos++ {
 		for dist := 1; dist <= outputPos; dist++ {
@@ -429,6 +461,7 @@ func TestCopyBackRefMatchesBytewiseReference(t *testing.T) {
 	}
 }
 
+// FuzzDecompressIntoMalformedInput checks that malformed streams never panic during decoding.
 func FuzzDecompressIntoMalformedInput(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte{markerM4 | 1, 0, 0})

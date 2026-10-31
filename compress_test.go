@@ -15,6 +15,7 @@ import (
 	"testing"
 )
 
+// testInputSet returns representative inputs for compression tests.
 func testInputSet(t *testing.T) []struct {
 	name string
 	data []byte
@@ -58,6 +59,8 @@ func testInputSet(t *testing.T) []struct {
 	return inputs
 }
 
+// TestCompressDecompress_RoundTripAcrossLevels
+// verifies round trips and stream terminators across inputs and levels.
 func TestCompressDecompress_RoundTripAcrossLevels(t *testing.T) {
 	levels := []int{-7, 0, 1, 2, 5, 9, 15}
 
@@ -100,6 +103,8 @@ func TestCompressDecompress_RoundTripAcrossLevels(t *testing.T) {
 	}
 }
 
+// TestCompress_DefaultAndExplicitLevels
+// verifies that the default level matches explicit fast levels.
 func TestCompress_DefaultAndExplicitLevels(t *testing.T) {
 	data := bytes.Repeat([]byte("ABCDEF123456"), 1024)
 
@@ -127,6 +132,7 @@ func TestCompress_DefaultAndExplicitLevels(t *testing.T) {
 	}
 }
 
+// TestFastMatchLenMatchesBytewise compares the optimized matcher with a byte-wise reference.
 func TestFastMatchLenMatchesBytewise(t *testing.T) {
 	bytewise := func(in []byte, left, right int) int {
 		start := right
@@ -180,6 +186,7 @@ func TestFastMatchLenMatchesBytewise(t *testing.T) {
 	}
 }
 
+// TestCompress_LevelClamping verifies that Compress clamps levels to the supported range.
 func TestCompress_LevelClamping(t *testing.T) {
 	data := bytes.Repeat([]byte("0123456789abcdef"), 4096)
 
@@ -212,6 +219,7 @@ func TestCompress_LevelClamping(t *testing.T) {
 	}
 }
 
+// TestCompress1X999Level_LevelClamping verifies level clamping and round trips for LZO1X-999.
 func TestCompress1X999Level_LevelClamping(t *testing.T) {
 	data := bytes.Repeat([]byte("compress-999-level"), 512)
 
@@ -253,6 +261,7 @@ func TestCompress1X999Level_LevelClamping(t *testing.T) {
 	}
 }
 
+// TestCompressIntoMatchesCompress verifies that caller-buffer compression matches Compress.
 func TestCompressIntoMatchesCompress(t *testing.T) {
 	for _, in := range testInputSet(t) {
 		for _, level := range []int{-7, 0, 1, 2, 5, 9, 15} {
@@ -281,6 +290,7 @@ func TestCompressIntoMatchesCompress(t *testing.T) {
 	}
 }
 
+// TestCompressInto_BufferTooSmall verifies the error returned for an undersized destination.
 func TestCompressInto_BufferTooSmall(t *testing.T) {
 	data := bytes.Repeat([]byte("small-output"), 1024)
 	dst := make([]byte, MaxCompressedSize(len(data))-1)
@@ -293,6 +303,8 @@ func TestCompressInto_BufferTooSmall(t *testing.T) {
 	}
 }
 
+// TestAppendCompressPreservesPrefixAndReusesCapacity
+// verifies append semantics with sufficient capacity.
 func TestAppendCompressPreservesPrefixAndReusesCapacity(t *testing.T) {
 	data := bytes.Repeat([]byte("append-compress"), 1024)
 	prefix := []byte("prefix:")
@@ -327,6 +339,7 @@ func TestAppendCompressPreservesPrefixAndReusesCapacity(t *testing.T) {
 	}
 }
 
+// TestAppendCompressGrowsDestination verifies that append compression grows dst when needed.
 func TestAppendCompressGrowsDestination(t *testing.T) {
 	data := bytes.Repeat([]byte("grow-destination"), 1024)
 	prefix := []byte("prefix:")
@@ -355,6 +368,8 @@ func TestAppendCompressGrowsDestination(t *testing.T) {
 	}
 }
 
+// TestEncoderMatchesPackageCompression
+// verifies that Encoder output matches package-level compression.
 func TestEncoderMatchesPackageCompression(t *testing.T) {
 	var encoder Encoder
 
@@ -392,6 +407,8 @@ func TestEncoderMatchesPackageCompression(t *testing.T) {
 	}
 }
 
+// TestNewEncoderLazilyAllocatesDictionary
+// verifies that the high-compression dictionary is allocated on demand.
 func TestNewEncoderLazilyAllocatesDictionary(t *testing.T) {
 	encoder := NewEncoder()
 	if encoder.dict != nil {
@@ -450,6 +467,7 @@ func TestNewEncoderLazilyAllocatesDictionary(t *testing.T) {
 	}
 }
 
+// TestEncoderCompressInto_BufferTooSmall verifies the error returned for an undersized destination.
 func TestEncoderCompressInto_BufferTooSmall(t *testing.T) {
 	encoder := NewEncoder()
 	data := bytes.Repeat([]byte("encoder-buffer"), 128)
@@ -460,6 +478,7 @@ func TestEncoderCompressInto_BufferTooSmall(t *testing.T) {
 	}
 }
 
+// TestMaxCompressedSize verifies the bound for valid sizes and overflow handling.
 func TestMaxCompressedSize(t *testing.T) {
 	for _, size := range []int{0, 1, 16, 1 << 20} {
 		if got := MaxCompressedSize(size); got < size+3 {
@@ -476,6 +495,7 @@ func TestMaxCompressedSize(t *testing.T) {
 	}
 }
 
+// TestCompressBufferPoolRetentionLimit verifies that oversized buffers are discarded.
 func TestCompressBufferPoolRetentionLimit(t *testing.T) {
 	for _, tc := range []struct {
 		capacity int
@@ -499,6 +519,7 @@ func TestCompressBufferPoolRetentionLimit(t *testing.T) {
 	}
 }
 
+// TestCompress999GoldenOutput verifies deterministic output for representative LZO1X-999 inputs.
 func TestCompress999GoldenOutput(t *testing.T) {
 	inputs := []struct {
 		name string
@@ -533,6 +554,8 @@ func TestCompress999GoldenOutput(t *testing.T) {
 	}
 }
 
+// TestCompress999RoundTripAfterDictionaryWrap
+// verifies round trips after the sliding dictionary wraps.
 func TestCompress999RoundTripAfterDictionaryWrap(t *testing.T) {
 	data := benchmarkRandomBytes(68551)
 
@@ -551,6 +574,7 @@ func TestCompress999RoundTripAfterDictionaryWrap(t *testing.T) {
 	}
 }
 
+// firstMismatchBytes returns the index of the first differing byte or the shorter length.
 func firstMismatchBytes(left, right []byte) int {
 	limit := min(len(left), len(right))
 	for i := range limit {
@@ -562,6 +586,7 @@ func firstMismatchBytes(left, right []byte) int {
 	return limit
 }
 
+// FuzzCompressDecompressRoundTrip checks compression round trips across input data and levels.
 func FuzzCompressDecompressRoundTrip(f *testing.F) {
 	f.Add([]byte(""), uint8(0))
 	f.Add([]byte("hello world"), uint8(1))

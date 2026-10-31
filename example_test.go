@@ -11,6 +11,7 @@ import (
 	"github.com/woozymasta/lzo"
 )
 
+// ExampleCompress demonstrates compressing and decoding an LZO1X block.
 func ExampleCompress() {
 	input := []byte("LZO1X data")
 
@@ -32,6 +33,7 @@ func ExampleCompress() {
 	// Output: LZO1X data
 }
 
+// ExampleCompressInto demonstrates compression and decompression with caller-owned buffers.
 func ExampleCompressInto() {
 	input := []byte("caller-owned buffers")
 	compressedBuffer := make([]byte, lzo.MaxCompressedSize(len(input)))
@@ -53,6 +55,7 @@ func ExampleCompressInto() {
 	// Output: caller-owned buffers
 }
 
+// ExampleDecompressN demonstrates decoding concatenated blocks using the consumed byte count.
 func ExampleDecompressN() {
 	firstInput := []byte("first block")
 	secondInput := []byte("second block")
@@ -93,6 +96,7 @@ func ExampleDecompressN() {
 	// second block
 }
 
+// ExampleDecompressFromReader demonstrates decoding reader input with a size limit.
 func ExampleDecompressFromReader() {
 	input := []byte("bounded reader input")
 
@@ -114,6 +118,7 @@ func ExampleDecompressFromReader() {
 	// Output: bounded reader input
 }
 
+// ExampleEncoder_CompressInto demonstrates reusing an encoder and destination buffer.
 func ExampleEncoder_CompressInto() {
 	encoder := lzo.NewEncoder()
 	inputs := [][]byte{[]byte("first record"), []byte("second record")}
