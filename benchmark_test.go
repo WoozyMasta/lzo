@@ -21,6 +21,82 @@ type benchmarkCase struct {
 	level int
 }
 
+// BenchmarkCompressInto measures representative compression workloads.
+func BenchmarkCompressInto(b *testing.B) {
+	inputs := benchmarkCompressionInputs()
+	cases := []benchmarkCase{
+		{name: "small-text-4k/level-1", input: inputs[0], level: 1},
+		{name: "pattern-128k/level-1", input: inputs[1], level: 1},
+		{name: "mixed-256k/level-1", input: inputs[3], level: 1},
+		{name: "random-256k/level-1", input: inputs[4], level: 1},
+		{name: "mixed-256k/level-5", input: inputs[3], level: 5},
+		{name: "pattern-128k/level-9", input: inputs[1], level: 9},
+		{name: "mixed-256k/level-9", input: inputs[3], level: 9},
+		{name: "random-256k/level-9", input: inputs[4], level: 9},
+	}
+
+	for _, tc := range cases {
+		b.Run(tc.name, func(b *testing.B) {
+			opts := &CompressOptions{Level: tc.level}
+			dst := make([]byte, MaxCompressedSize(len(tc.input.data)))
+
+			compressed, err := CompressInto(tc.input.data, dst, opts)
+			if err != nil {
+				b.Fatalf("setup CompressInto failed: %v", err)
+			}
+
+			b.ReportAllocs()
+			b.SetBytes(int64(len(tc.input.data)))
+			b.ResetTimer()
+
+			for i := 0; i < b.N; i++ {
+				compressed, err = CompressInto(tc.input.data, dst, opts)
+				if err != nil {
+					b.Fatalf("CompressInto failed: %v", err)
+				}
+			}
+
+			reportCompressionMetrics(b, compressed, tc.input.data)
+		})
+	}
+}
+
+// BenchmarkDecompressInto measures representative decoded stream shapes.
+func BenchmarkDecompressInto(b *testing.B) {
+	inputs := benchmarkDecompressionInputs()
+	cases := []benchmarkCase{
+		{name: "random-256k/from-level-1", input: inputs[4], level: 1},
+		{name: "pattern-128k/from-level-1", input: inputs[1], level: 1},
+		{name: "token-heavy-256k/from-level-1", input: inputs[5], level: 1},
+		{name: "mixed-256k/from-level-1", input: inputs[3], level: 1},
+		{name: "mixed-256k/from-level-9", input: inputs[3], level: 9},
+	}
+
+	for _, tc := range cases {
+		compressed, err := Compress(tc.input.data, &CompressOptions{Level: tc.level})
+		if err != nil {
+			b.Fatalf("setup Compress failed for %s: %v", tc.name, err)
+		}
+
+		dst := make([]byte, len(tc.input.data))
+		if _, err := DecompressInto(compressed, dst); err != nil {
+			b.Fatalf("setup DecompressInto failed for %s: %v", tc.name, err)
+		}
+
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.SetBytes(int64(len(tc.input.data)))
+			b.ResetTimer()
+
+			for i := 0; i < b.N; i++ {
+				if _, err := DecompressInto(compressed, dst); err != nil {
+					b.Fatalf("DecompressInto failed: %v", err)
+				}
+			}
+		})
+	}
+}
+
 // benchmarkRandomBytes creates deterministic incompressible benchmark input.
 func benchmarkRandomBytes(size int) []byte {
 	data := make([]byte, size)
@@ -96,81 +172,5 @@ func reportCompressionMetrics(b *testing.B, compressed, input []byte) {
 
 	if len(input) > 0 {
 		b.ReportMetric(float64(len(compressed))*100/float64(len(input)), "ratio-%")
-	}
-}
-
-// BenchmarkCompressInto measures representative compression workloads.
-func BenchmarkCompressInto(b *testing.B) {
-	inputs := benchmarkCompressionInputs()
-	cases := []benchmarkCase{
-		{name: "small-text-4k/level-1", input: inputs[0], level: 1},
-		{name: "pattern-128k/level-1", input: inputs[1], level: 1},
-		{name: "mixed-256k/level-1", input: inputs[3], level: 1},
-		{name: "random-256k/level-1", input: inputs[4], level: 1},
-		{name: "mixed-256k/level-5", input: inputs[3], level: 5},
-		{name: "pattern-128k/level-9", input: inputs[1], level: 9},
-		{name: "mixed-256k/level-9", input: inputs[3], level: 9},
-		{name: "random-256k/level-9", input: inputs[4], level: 9},
-	}
-
-	for _, tc := range cases {
-		b.Run(tc.name, func(b *testing.B) {
-			opts := &CompressOptions{Level: tc.level}
-			dst := make([]byte, MaxCompressedSize(len(tc.input.data)))
-
-			compressed, err := CompressInto(tc.input.data, dst, opts)
-			if err != nil {
-				b.Fatalf("setup CompressInto failed: %v", err)
-			}
-
-			b.ReportAllocs()
-			b.SetBytes(int64(len(tc.input.data)))
-			b.ResetTimer()
-
-			for i := 0; i < b.N; i++ {
-				compressed, err = CompressInto(tc.input.data, dst, opts)
-				if err != nil {
-					b.Fatalf("CompressInto failed: %v", err)
-				}
-			}
-
-			reportCompressionMetrics(b, compressed, tc.input.data)
-		})
-	}
-}
-
-// BenchmarkDecompressInto measures representative decoded stream shapes.
-func BenchmarkDecompressInto(b *testing.B) {
-	inputs := benchmarkDecompressionInputs()
-	cases := []benchmarkCase{
-		{name: "random-256k/from-level-1", input: inputs[4], level: 1},
-		{name: "pattern-128k/from-level-1", input: inputs[1], level: 1},
-		{name: "token-heavy-256k/from-level-1", input: inputs[5], level: 1},
-		{name: "mixed-256k/from-level-1", input: inputs[3], level: 1},
-		{name: "mixed-256k/from-level-9", input: inputs[3], level: 9},
-	}
-
-	for _, tc := range cases {
-		compressed, err := Compress(tc.input.data, &CompressOptions{Level: tc.level})
-		if err != nil {
-			b.Fatalf("setup Compress failed for %s: %v", tc.name, err)
-		}
-
-		dst := make([]byte, len(tc.input.data))
-		if _, err := DecompressInto(compressed, dst); err != nil {
-			b.Fatalf("setup DecompressInto failed for %s: %v", tc.name, err)
-		}
-
-		b.Run(tc.name, func(b *testing.B) {
-			b.ReportAllocs()
-			b.SetBytes(int64(len(tc.input.data)))
-			b.ResetTimer()
-
-			for i := 0; i < b.N; i++ {
-				if _, err := DecompressInto(compressed, dst); err != nil {
-					b.Fatalf("DecompressInto failed: %v", err)
-				}
-			}
-		})
 	}
 }

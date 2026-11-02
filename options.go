@@ -13,17 +13,17 @@ type DecompressOptions struct {
 	MaxInputSize int
 }
 
-// DefaultDecompressOptions returns options with the given maximum output size and no input limit.
-func DefaultDecompressOptions(outLen int) *DecompressOptions {
-	return &DecompressOptions{OutLen: outLen}
-}
-
 // CompressOptions configures compression. Level 0 or 1 selects fast LZO1X-1;
 // levels 2–9 select LZO1X-999.
 // Values below 0 are treated as 0, and values above 9 as 9.
 type CompressOptions struct {
 	// Level selects the compression algorithm and search depth.
 	Level int
+}
+
+// DefaultDecompressOptions returns options with the given maximum output size and no input limit.
+func DefaultDecompressOptions(outLen int) *DecompressOptions {
+	return &DecompressOptions{OutLen: outLen}
 }
 
 // DefaultCompressOptions returns options for fast compression (level 1).

@@ -16,22 +16,6 @@ type countingReader struct {
 	n int
 }
 
-// copyBackRef validates and expands a back-reference in dst for decoder tests.
-func copyBackRef(dst []byte, outputPos, dist, length int) error {
-	matchPos := outputPos - dist
-	if matchPos < 0 {
-		return ErrLookBehindUnderrun
-	}
-
-	if outputPos+length > len(dst) {
-		return ErrOutputOverrun
-	}
-
-	copyBackRefUnchecked(dst, outputPos, matchPos, dist, length)
-
-	return nil
-}
-
 // Read fills p with deterministic bytes and records the number of bytes read.
 func (r *countingReader) Read(p []byte) (int, error) {
 	for i := range p {
@@ -491,4 +475,20 @@ func FuzzDecompressIntoMalformedInput(f *testing.F) {
 
 		_, _ = DecompressInto(src, make([]byte, 1<<17))
 	})
+}
+
+// copyBackRef validates and expands a back-reference in dst for decoder tests.
+func copyBackRef(dst []byte, outputPos, dist, length int) error {
+	matchPos := outputPos - dist
+	if matchPos < 0 {
+		return ErrLookBehindUnderrun
+	}
+
+	if outputPos+length > len(dst) {
+		return ErrOutputOverrun
+	}
+
+	copyBackRefUnchecked(dst, outputPos, matchPos, dist, length)
+
+	return nil
 }

@@ -15,50 +15,6 @@ import (
 	"testing"
 )
 
-// testInputSet returns representative inputs for compression tests.
-func testInputSet(t *testing.T) []struct {
-	name string
-	data []byte
-} {
-	t.Helper()
-
-	inputs := []struct {
-		name string
-		data []byte
-	}{
-		{name: "nil", data: nil},
-		{name: "empty", data: []byte{}},
-		{name: "single-byte", data: []byte{0xAB}},
-		{name: "short-text", data: []byte("hello world, lzo test")},
-		{name: "repeated-pattern", data: bytes.Repeat([]byte("abc123"), 2000)},
-		{name: "long-run", data: bytes.Repeat([]byte{0xFF}, 12000)},
-		{name: "byte-cycle", data: bytes.Repeat([]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, 1200)},
-	}
-
-	entries, err := os.ReadDir(filepath.Join("testdata", "corpus"))
-	if err != nil {
-		t.Fatalf("ReadDir(testdata/corpus): %v", err)
-	}
-
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".txt" {
-			continue
-		}
-
-		data, err := os.ReadFile(filepath.Join("testdata", "corpus", entry.Name()))
-		if err != nil {
-			t.Fatalf("ReadFile(%q): %v", entry.Name(), err)
-		}
-
-		inputs = append(inputs, struct {
-			name string
-			data []byte
-		}{name: "corpus/" + entry.Name(), data: data})
-	}
-
-	return inputs
-}
-
 // TestCompressDecompress_RoundTripAcrossLevels
 // verifies round trips and stream terminators across inputs and levels.
 func TestCompressDecompress_RoundTripAcrossLevels(t *testing.T) {
@@ -574,18 +530,6 @@ func TestCompress999RoundTripAfterDictionaryWrap(t *testing.T) {
 	}
 }
 
-// firstMismatchBytes returns the index of the first differing byte or the shorter length.
-func firstMismatchBytes(left, right []byte) int {
-	limit := min(len(left), len(right))
-	for i := range limit {
-		if left[i] != right[i] {
-			return i
-		}
-	}
-
-	return limit
-}
-
 // FuzzCompressDecompressRoundTrip checks compression round trips across input data and levels.
 func FuzzCompressDecompressRoundTrip(f *testing.F) {
 	f.Add([]byte(""), uint8(0))
@@ -655,4 +599,60 @@ func FuzzCompressDecompressRoundTrip(f *testing.F) {
 			t.Fatal("AppendCompress output differs from Compress")
 		}
 	})
+}
+
+// testInputSet returns representative inputs for compression tests.
+func testInputSet(t *testing.T) []struct {
+	name string
+	data []byte
+} {
+	t.Helper()
+
+	inputs := []struct {
+		name string
+		data []byte
+	}{
+		{name: "nil", data: nil},
+		{name: "empty", data: []byte{}},
+		{name: "single-byte", data: []byte{0xAB}},
+		{name: "short-text", data: []byte("hello world, lzo test")},
+		{name: "repeated-pattern", data: bytes.Repeat([]byte("abc123"), 2000)},
+		{name: "long-run", data: bytes.Repeat([]byte{0xFF}, 12000)},
+		{name: "byte-cycle", data: bytes.Repeat([]byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, 1200)},
+	}
+
+	entries, err := os.ReadDir(filepath.Join("testdata", "corpus"))
+	if err != nil {
+		t.Fatalf("ReadDir(testdata/corpus): %v", err)
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".txt" {
+			continue
+		}
+
+		data, err := os.ReadFile(filepath.Join("testdata", "corpus", entry.Name()))
+		if err != nil {
+			t.Fatalf("ReadFile(%q): %v", entry.Name(), err)
+		}
+
+		inputs = append(inputs, struct {
+			name string
+			data []byte
+		}{name: "corpus/" + entry.Name(), data: data})
+	}
+
+	return inputs
+}
+
+// firstMismatchBytes returns the index of the first differing byte or the shorter length.
+func firstMismatchBytes(left, right []byte) int {
+	limit := min(len(left), len(right))
+	for i := range limit {
+		if left[i] != right[i] {
+			return i
+		}
+	}
+
+	return limit
 }
