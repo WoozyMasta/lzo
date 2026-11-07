@@ -102,7 +102,7 @@ func TestFastMatchLenMatchesBytewise(t *testing.T) {
 
 	random := make([]byte, 1024)
 	for i := range random {
-		random[i] = byte((i*131 + i*i*17) >> 3)
+		random[i] = byte(((i*131 + i*i*17) >> 3) & 0xff)
 	}
 
 	for left := range 128 {
@@ -549,7 +549,7 @@ func FuzzCompressDecompressRoundTrip(f *testing.F) {
 
 	ringTwice := make([]byte, hcMaxDist*2+1024)
 	for i := range ringTwice {
-		ringTwice[i] = byte(i * 251)
+		ringTwice[i] = byte((i * 251) & 0xff)
 	}
 
 	f.Add(ringTwice, uint8(5))

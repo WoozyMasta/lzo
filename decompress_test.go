@@ -468,7 +468,7 @@ func FuzzDecompressIntoMalformedInput(f *testing.F) {
 		}
 	}
 
-	f.Fuzz(func(t *testing.T, src []byte) {
+	f.Fuzz(func(_ *testing.T, src []byte) {
 		if len(src) > 1<<17 {
 			src = src[:1<<17]
 		}

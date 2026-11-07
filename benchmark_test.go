@@ -106,7 +106,7 @@ func benchmarkRandomBytes(size int) []byte {
 		state ^= state << 13
 		state ^= state >> 7
 		state ^= state << 17
-		data[i] = byte(state)
+		data[i] = byte(state & 0xff)
 	}
 
 	return data
