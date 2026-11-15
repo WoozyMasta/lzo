@@ -31,6 +31,7 @@ func compress1xFastCore(out, in []byte) ([]byte, int) {
 		key = (key << 5) ^ int(in[inputPos+1])
 		key = (key << 5) ^ int(in[inputPos+0])
 		dictIndex := ((0x21 * key) >> 5) & dictMask
+		primaryIndex := dictIndex
 
 		matched := false
 
@@ -147,7 +148,7 @@ func compress1xFastCore(out, in []byte) ([]byte, int) {
 		}
 
 		// Literal step with lazy skip, standard for the LZO1X-1 fast parser.
-		dict[dictIndex] = int32(inputPos + 1)
+		dict[primaryIndex] = int32(inputPos + 1)
 		inputPos += 1 + (inputPos-literalStart)>>5
 
 		if inputPos >= inputLimit {
