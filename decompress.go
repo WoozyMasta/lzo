@@ -77,7 +77,7 @@ func DecompressN(src []byte, opts *DecompressOptions) ([]byte, int, error) {
 // DecompressFromReader reads the complete compressed input into memory,
 // then decodes its first block with [Decompress].
 func DecompressFromReader(r io.Reader, opts *DecompressOptions) ([]byte, error) {
-	if opts == nil {
+	if opts == nil || opts.OutLen < 0 {
 		return nil, ErrOptionsRequired
 	}
 

@@ -14,6 +14,17 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## Unreleased
+
+### Changed
+
+* Changed LZO1X-1 fast dictionary updates
+  to retain the primary slot after a two-probe miss.
+
+### Fixed
+
+* Validate negative decompression output lengths before reading input.
+
 ## [0.3.3][] - 2026-10-20
 
 ### Changed

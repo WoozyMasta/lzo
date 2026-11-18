@@ -40,6 +40,22 @@ func TestDecompress_OptionsRequired(t *testing.T) {
 	}
 }
 
+// TestDecompressFromReader_NegativeOutLenBeforeRead verifies options before consuming input.
+func TestDecompressFromReader_NegativeOutLenBeforeRead(t *testing.T) {
+	const input = "invalid options must not consume input"
+
+	reader := strings.NewReader(input)
+
+	_, err := DecompressFromReader(reader, &DecompressOptions{OutLen: -1})
+	if !errors.Is(err, ErrOptionsRequired) {
+		t.Fatalf("expected ErrOptionsRequired, got %v", err)
+	}
+
+	if reader.Len() != len(input) {
+		t.Fatalf("read %d bytes before validating OutLen", len(input)-reader.Len())
+	}
+}
+
 // TestDecompress_EmptyInput verifies that an empty compressed block returns ErrEmptyInput.
 func TestDecompress_EmptyInput(t *testing.T) {
 	_, err := Decompress(nil, DefaultDecompressOptions(0))
