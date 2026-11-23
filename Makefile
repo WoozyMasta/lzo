@@ -21,7 +21,7 @@ ci-debian:
 	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR):/ci" -w /ci docker.io/golang:1-trixie \
 		sh -c 'make ci'
 
-.PHONY: test test-386 test-race test-compat test-compat-container
+.PHONY: test-all test test-386 test-race test-compat test-compat-container
 
 test-all: test test-386 test-race
 
