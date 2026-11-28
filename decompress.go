@@ -335,7 +335,7 @@ func decompressCore(src, dst []byte) (outWritten, inConsumed int, err error) {
 			return 0, 0, ErrLookBehindUnderrun
 		}
 
-		if outPos+matchLen > len(dst) {
+		if matchLen > len(dst)-outPos {
 			return 0, 0, ErrOutputOverrun
 		}
 
@@ -366,7 +366,7 @@ func readCompressedByte(src []byte, inPos *int) (byte, error) {
 
 // readCompressedLE16 reads one little-endian uint16 from src at *inPos and advances *inPos by 2.
 func readCompressedLE16(src []byte, inPos *int) (uint16, error) {
-	if *inPos+2 > len(src) {
+	if *inPos < 0 || *inPos > len(src)-2 {
 		return 0, ErrInputOverrun
 	}
 
@@ -381,9 +381,13 @@ func readCompressedLE16(src []byte, inPos *int) (uint16, error) {
 // Long zero runs (from long M3/M4 matches) are scanned 8 bytes at a time.
 func readZeroExtendedChunks(src []byte, inPos *int) (int, error) {
 	start := *inPos
+	if start < 0 || start > len(src) {
+		return 0, ErrInputOverrun
+	}
+
 	i := start
 
-	for i+8 <= len(src) {
+	for len(src)-i >= 8 {
 		if *(*uint64)(unsafe.Pointer(&src[i])) != 0 {
 			break
 		}
@@ -429,11 +433,11 @@ func copyLiteralRun(src []byte, inPos *int, dst []byte, outPos *int, n int) erro
 		return nil
 	}
 
-	if *inPos+n > len(src) {
+	if n < 0 || *inPos < 0 || n > len(src)-*inPos {
 		return ErrInputOverrun
 	}
 
-	if *outPos+n > len(dst) {
+	if *outPos < 0 || n > len(dst)-*outPos {
 		return ErrOutputOverrun
 	}
 

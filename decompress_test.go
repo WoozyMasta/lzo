@@ -7,6 +7,8 @@ package lzo
 import (
 	"bytes"
 	"errors"
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -139,6 +141,32 @@ func TestDecompress_OutLenTooSmall(t *testing.T) {
 
 	if !errors.Is(err, ErrInputOverrun) && !errors.Is(err, ErrOutputOverrun) {
 		t.Fatalf("unexpected error for too small OutLen: %v", err)
+	}
+}
+
+// TestDecompress_MatchOutputLengthOverflow32Bit verifies oversized matches fail without panicking.
+func TestDecompress_MatchOutputLengthOverflow32Bit(t *testing.T) {
+	if strconv.IntSize != 32 {
+		t.Skip("requires 32-bit int overflow")
+	}
+
+	const precedingMatches = 38
+
+	src := make([]byte, 0, 1+238+precedingMatches*2+1+maxZeroExtendedChunks+3)
+	src = append(src, 255)
+	src = append(src, bytes.Repeat([]byte{0x41}, 238)...)
+
+	for range precedingMatches {
+		src = append(src, markerM2, 0)
+	}
+
+	src = append(src, markerM3)
+	src = append(src, make([]byte, maxZeroExtendedChunks)...)
+	src = append(src, 255, 0, 0)
+
+	_, err := DecompressInto(src, make([]byte, 512))
+	if !errors.Is(err, ErrOutputOverrun) {
+		t.Fatalf("expected ErrOutputOverrun, got %v", err)
 	}
 }
 
@@ -458,6 +486,49 @@ func TestCopyBackRefMatchesBytewiseReference(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestReadCompressedLE16RejectsInvalidOffsets verifies offset overflow returns an input error.
+func TestReadCompressedLE16RejectsInvalidOffsets(t *testing.T) {
+	for _, pos := range []int{-1, 1, math.MaxInt} {
+		if _, err := readCompressedLE16([]byte{0x01, 0x02}, &pos); !errors.Is(err, ErrInputOverrun) {
+			t.Errorf("position %d: expected ErrInputOverrun, got %v", pos, err)
+		}
+	}
+}
+
+// TestReadZeroExtendedChunksRejectsInvalidOffsets verifies invalid scan positions do not panic.
+func TestReadZeroExtendedChunksRejectsInvalidOffsets(t *testing.T) {
+	for _, pos := range []int{-1, math.MaxInt} {
+		if _, err := readZeroExtendedChunks([]byte{0}, &pos); !errors.Is(err, ErrInputOverrun) {
+			t.Errorf("position %d: expected ErrInputOverrun, got %v", pos, err)
+		}
+	}
+}
+
+// TestCopyLiteralRunRejectsInvalidRanges verifies overflowing source and destination ranges fail.
+func TestCopyLiteralRunRejectsInvalidRanges(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		inPos   int
+		outPos  int
+		length  int
+		wantErr error
+	}{
+		{name: "negative-input-position", inPos: -1, length: 1, wantErr: ErrInputOverrun},
+		{name: "overflowing-input-range", inPos: math.MaxInt, length: 1, wantErr: ErrInputOverrun},
+		{name: "negative-output-position", outPos: -1, length: 1, wantErr: ErrOutputOverrun},
+		{name: "overflowing-output-range", outPos: math.MaxInt, length: 1, wantErr: ErrOutputOverrun},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			inPos, outPos := tc.inPos, tc.outPos
+			err := copyLiteralRun([]byte{0x41}, &inPos, make([]byte, 1), &outPos, tc.length)
+
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("expected %v, got %v", tc.wantErr, err)
+			}
+		})
 	}
 }
 
