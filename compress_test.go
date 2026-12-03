@@ -142,6 +142,78 @@ func TestFastMatchLenMatchesBytewise(t *testing.T) {
 	}
 }
 
+// TestFastMatchLenFindsMismatchFromLowestAddress verifies word comparisons return the first byte offset.
+func TestFastMatchLenFindsMismatchFromLowestAddress(t *testing.T) {
+	for mismatch := range 8 {
+		data := bytes.Repeat([]byte{0x41}, 32)
+		data[16+mismatch] = 0x42
+
+		if got := fastMatchLen(data, 0, 16); got != mismatch {
+			t.Errorf("mismatch at byte %d: got match length %d", mismatch, got)
+		}
+	}
+}
+
+// TestCountEqualBytesFindsMismatchFromLowestAddress verifies high-compression prefix comparisons.
+func TestCountEqualBytesFindsMismatchFromLowestAddress(t *testing.T) {
+	const (
+		leftPos  = 16
+		rightPos = 64
+	)
+
+	for mismatch := range 8 {
+		var buffer [hcBufferGuardSize]byte
+
+		for i := range 16 {
+			buffer[leftPos+i] = 0x41
+			buffer[rightPos+i] = 0x41
+		}
+
+		buffer[rightPos+mismatch] = 0x42
+
+		if got := countEqualBytes(&buffer, leftPos, rightPos, 0, leftPos+16); got != mismatch {
+			t.Errorf("mismatch at byte %d: got match length %d", mismatch, got)
+		}
+	}
+}
+
+// TestWordLoadsUseLittleEndian verifies architecture helpers use a fixed byte order.
+func TestWordLoadsUseLittleEndian(t *testing.T) {
+	var buffer [hcBufferGuardSize]byte
+
+	copy(buffer[:], []byte{1, 2, 3, 4, 5, 6, 7, 8})
+
+	if got, want := loadLE16Buffer(&buffer, 0), uint16(0x0201); got != want {
+		t.Errorf("loadLE16Buffer() = %#x, want %#x", got, want)
+	}
+
+	if got, want := loadLE32Buffer(&buffer, 0), uint32(0x04030201); got != want {
+		t.Errorf("loadLE32Buffer() = %#x, want %#x", got, want)
+	}
+
+	if got, want := loadLE64Buffer(&buffer, 0), uint64(0x0807060504030201); got != want {
+		t.Errorf("loadLE64Buffer() = %#x, want %#x", got, want)
+	}
+
+	if got, want := loadLE64Slice(buffer[:], 0), uint64(0x0807060504030201); got != want {
+		t.Errorf("loadLE64Slice() = %#x, want %#x", got, want)
+	}
+}
+
+// TestMatch3KeyUsesLittleEndianBytes verifies hash input byte order is architecture-independent.
+func TestMatch3KeyUsesLittleEndianBytes(t *testing.T) {
+	var buffer [hcBufferGuardSize]byte
+
+	copy(buffer[:], []byte{0x12, 0x34, 0x56, 0x78})
+
+	value := uint32(0x00563412)
+	want := int(value * 0x1e35a7bd >> (32 - 14))
+
+	if got := match3Key(&buffer, 0); got != want {
+		t.Fatalf("match3Key() = %d, want %d", got, want)
+	}
+}
+
 // TestCompress_LevelClamping verifies that Compress clamps levels to the supported range.
 func TestCompress_LevelClamping(t *testing.T) {
 	data := bytes.Repeat([]byte("0123456789abcdef"), 4096)

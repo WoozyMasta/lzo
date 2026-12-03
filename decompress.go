@@ -7,7 +7,6 @@ package lzo
 import (
 	"io"
 	"math"
-	"unsafe"
 )
 
 // maxZeroExtendedChunks limits zero-extension runs
@@ -388,7 +387,7 @@ func readZeroExtendedChunks(src []byte, inPos *int) (int, error) {
 	i := start
 
 	for len(src)-i >= 8 {
-		if *(*uint64)(unsafe.Pointer(&src[i])) != 0 {
+		if loadLE64Slice(src, i) != 0 {
 			break
 		}
 

@@ -6,7 +6,6 @@ package lzo
 
 import (
 	"math/bits"
-	"unsafe"
 )
 
 // Dictionary hash parameters used by the fast compressor.
@@ -168,9 +167,9 @@ func fastMatchLen(in []byte, left, right int) int {
 	n := len(in)
 
 	for left+8 <= n && right+8 <= n {
-		lw := *(*uint64)(unsafe.Pointer(&in[left]))
-		rw := *(*uint64)(unsafe.Pointer(&in[right]))
-		diff := lw ^ rw
+		leftWord := loadLE64Slice(in, left)
+		rightWord := loadLE64Slice(in, right)
+		diff := leftWord ^ rightWord
 
 		if diff != 0 {
 			return right - start + bits.TrailingZeros64(diff)>>3

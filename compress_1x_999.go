@@ -7,7 +7,6 @@ package lzo
 import (
 	"math/bits"
 	"sync"
-	"unsafe"
 )
 
 const (
@@ -594,7 +593,7 @@ func (m *hcMatch2Table) search(state *hcState, matchPos *int, matchLen *int, buf
 	// The direct table can retain a position after its ring slot is reused for another key.
 	// Revalidate the bytes before accepting the candidate.
 	// Single uint16 load is cheaper than two separate byte comparisons on this hot path.
-	if *(*uint16)(unsafe.Pointer(&buffer[pos])) != *(*uint16)(unsafe.Pointer(&buffer[state.windB])) {
+	if loadLE16Buffer(buffer, pos) != loadLE16Buffer(buffer, state.windB) {
 		return false
 	}
 
@@ -827,8 +826,8 @@ func countEqualBytes(buffer *[hcBufferGuardSize]byte, leftPos, rightPos, matched
 	// Use 8-byte words for the hot part of comparisons.
 	// Unaligned loads are intentional here to reduce branchy byte loops.
 	for leftPos+matched+8 <= leftLimit && rightPos+matched+8 <= hcBufferGuardSize {
-		leftWord := *(*uint64)(unsafe.Pointer(&buffer[leftPos+matched]))
-		rightWord := *(*uint64)(unsafe.Pointer(&buffer[rightPos+matched]))
+		leftWord := loadLE64Buffer(buffer, leftPos+matched)
+		rightWord := loadLE64Buffer(buffer, rightPos+matched)
 
 		if leftWord == rightWord {
 			matched += 8
@@ -855,7 +854,7 @@ func countEqualBytes(buffer *[hcBufferGuardSize]byte, leftPos, rightPos, matched
 // match3Key computes the 3-byte hash key used by match3 chains.
 func match3Key(buffer *[hcBufferGuardSize]byte, pos int) int {
 	// One unaligned 32-bit load is cheaper than 3 separate byte loads in this hot path.
-	v := *(*uint32)(unsafe.Pointer(&buffer[pos])) & 0x00ffffff
+	v := loadLE32Buffer(buffer, pos) & 0x00ffffff
 
 	return int((v * 0x1e35a7bd) >> (32 - 14))
 }
