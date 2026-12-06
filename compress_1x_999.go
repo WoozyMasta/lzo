@@ -129,10 +129,15 @@ func compress999Level(in []byte, level int) ([]byte, error) {
 		level = 9
 	}
 
+	required, err := checkedCompressedSize(len(in))
+	if err != nil {
+		return nil, err
+	}
+
 	dict := acquireCompressorDict()
 	defer releaseCompressorDict(dict)
 
-	temp := acquireCompressBuffer(MaxCompressedSize(len(in)))
+	temp := acquireCompressBuffer(required)
 	defer releaseCompressBuffer(temp)
 
 	outLen, err := compress999NoAlloc(in, temp.data, dict, level)

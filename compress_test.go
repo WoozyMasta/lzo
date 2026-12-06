@@ -331,6 +331,51 @@ func TestCompressInto_BufferTooSmall(t *testing.T) {
 	}
 }
 
+// TestCheckedCompressedSizeRejectsUnrepresentableInput verifies allocator sizes cannot be negative.
+func TestCheckedCompressedSizeRejectsUnrepresentableInput(t *testing.T) {
+	for _, srcLen := range []int{-1, math.MaxInt} {
+		if _, err := checkedCompressedSize(srcLen); !errors.Is(err, ErrCompressBufferTooSmall) {
+			t.Errorf("srcLen %d: expected ErrCompressBufferTooSmall, got %v", srcLen, err)
+		}
+	}
+}
+
+// TestCheckedAppendSizeRejectsIntegerOverflow verifies appended capacity stays representable.
+func TestCheckedAppendSizeRejectsIntegerOverflow(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		dstLen   int
+		required int
+		want     int
+		wantErr  bool
+	}{
+		{name: "normal", dstLen: 8, required: 12, want: 20},
+		{name: "max-length", dstLen: math.MaxInt, required: 0, want: math.MaxInt},
+		{name: "overflow", dstLen: math.MaxInt - 2, required: 3, wantErr: true},
+		{name: "negative-destination", dstLen: -1, required: 1, wantErr: true},
+		{name: "negative-required", dstLen: 1, required: -1, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := checkedAppendSize(tc.dstLen, tc.required)
+			if tc.wantErr {
+				if !errors.Is(err, ErrCompressBufferTooSmall) {
+					t.Fatalf("expected ErrCompressBufferTooSmall, got %v", err)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("checkedAppendSize failed: %v", err)
+			}
+
+			if got != tc.want {
+				t.Fatalf("checkedAppendSize() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestAppendCompressPreservesPrefixAndReusesCapacity
 // verifies append semantics with sufficient capacity.
 func TestAppendCompressPreservesPrefixAndReusesCapacity(t *testing.T) {

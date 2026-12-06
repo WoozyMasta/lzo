@@ -31,7 +31,11 @@ func Compress(src []byte, opts *CompressOptions) ([]byte, error) {
 	level := max(opts.Level, 0)
 
 	if level <= 1 {
-		required := MaxCompressedSize(len(src))
+		required, err := checkedCompressedSize(len(src))
+		if err != nil {
+			return nil, err
+		}
+
 		buf := acquireCompressBuffer(required)
 		tmp := compress1xFast(buf.data[:0], src)
 		result := make([]byte, len(tmp))
@@ -73,16 +77,22 @@ func (e *Encoder) CompressInto(src, dst []byte, opts *CompressOptions) ([]byte, 
 // AppendCompress appends compressed src to dst and returns the extended slice.
 // src and dst must not overlap.
 func AppendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
-	required := MaxCompressedSize(len(src))
-	if required < 0 {
-		return nil, ErrCompressBufferTooSmall
+	required, err := checkedCompressedSize(len(src))
+	if err != nil {
+		return nil, err
 	}
 
 	start := len(dst)
-	dst = slices.Grow(dst, required)
-	dst = dst[:start+required]
 
-	out, err := appendCompress(dst[start:start:start+required], src, opts)
+	end, err := checkedAppendSize(start, required)
+	if err != nil {
+		return nil, err
+	}
+
+	dst = slices.Grow(dst, required)
+	dst = dst[:end]
+
+	out, err := appendCompress(dst[start:start:end], src, opts)
 	if err != nil {
 		return dst[:start], err
 	}
@@ -93,16 +103,22 @@ func AppendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
 // AppendCompress appends compressed src to dst using reusable encoder state.
 // src and dst must not overlap.
 func (e *Encoder) AppendCompress(dst, src []byte, opts *CompressOptions) ([]byte, error) {
-	required := MaxCompressedSize(len(src))
-	if required < 0 {
-		return nil, ErrCompressBufferTooSmall
+	required, err := checkedCompressedSize(len(src))
+	if err != nil {
+		return nil, err
 	}
 
 	start := len(dst)
-	dst = slices.Grow(dst, required)
-	dst = dst[:start+required]
 
-	out, err := e.appendCompress(dst[start:start:start+required], src, opts)
+	end, err := checkedAppendSize(start, required)
+	if err != nil {
+		return nil, err
+	}
+
+	dst = slices.Grow(dst, required)
+	dst = dst[:end]
+
+	out, err := e.appendCompress(dst[start:start:end], src, opts)
 	if err != nil {
 		return dst[:start], err
 	}
@@ -123,6 +139,25 @@ func MaxCompressedSize(srcLen int) int {
 	}
 
 	return size + 67
+}
+
+// checkedCompressedSize returns the allocation size or the established buffer-size error.
+func checkedCompressedSize(srcLen int) (int, error) {
+	required := MaxCompressedSize(srcLen)
+	if required < 0 {
+		return 0, ErrCompressBufferTooSmall
+	}
+
+	return required, nil
+}
+
+// checkedAppendSize returns the total slice length if dstLen+required fits in an int.
+func checkedAppendSize(dstLen, required int) (int, error) {
+	if dstLen < 0 || required < 0 || required > math.MaxInt-dstLen {
+		return 0, ErrCompressBufferTooSmall
+	}
+
+	return dstLen + required, nil
 }
 
 // appendCompress compresses src into dst
