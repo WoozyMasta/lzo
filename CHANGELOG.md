@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
-## Unreleased
+## [0.3.4][] - 2026-12-07
 
 ### Changed
 
@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning][].
 ### Fixed
 
 * Validate negative decompression output lengths before reading input.
+* Reject overflowing decoder ranges before using them to read or write slices.
+* Make word loads endian-independent across architectures.
+* Reject compressed buffer sizes and append lengths that overflow `int`.
+
+[0.3.4]: https://github.com/WoozyMasta/lzo/compare/v0.3.3...v0.3.4
 
 ## [0.3.3][] - 2026-10-20
 
